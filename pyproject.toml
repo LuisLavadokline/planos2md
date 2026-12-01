@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "planos2md"
+version = "0.1.0"
+description = "Convierte PDFs de ingeniería civil (memorias, especificaciones y planos) a Markdown compacto para Claude."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "markitdown[pdf]>=0.1.9",
+    "pymupdf>=2.0",  # find_tables(use_layout=False)
+    "rich>=13",
+    "tkinterdnd2>=0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+planos2md = "planos2md.cli:main"
+planos2md-recorte = "planos2md.recorte:main"
+
+[project.gui-scripts]
+planos2md-gui = "planos2md.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["planos2md*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
