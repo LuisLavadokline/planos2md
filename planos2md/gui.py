@@ -195,13 +195,16 @@ class Aplicacion:
         self.etiqueta_ocr = ttk.Label(opciones, style="Suave.TLabel")
         self.etiqueta_ocr.grid(row=1, column=3, sticky="w", padx=(8, 0), pady=(6, 0))
         # El idioma del .md va aparte del de la ventana: el .md lo lee Claude.
-        self._traducible(ttk.Label(opciones), "opcion.idioma_md").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        # En su propio marco, para que una etiqueta larga no ensanche la columna de "Guardar el .md:".
+        fila_md = ttk.Frame(opciones)
+        fila_md.grid(row=2, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        self._traducible(ttk.Label(fila_md), "opcion.idioma_md").pack(side="left")
         self.selector_idioma_md = ttk.Combobox(
-            opciones, values=list(i18n.IDIOMAS.values()), state="readonly", width=10
+            fila_md, values=list(i18n.IDIOMAS.values()), state="readonly", width=10
         )
         self.selector_idioma_md.set(i18n.IDIOMAS[i18n.idioma_md()])
         self.selector_idioma_md.bind("<<ComboboxSelected>>", self._al_elegir_idioma_md)
-        self.selector_idioma_md.grid(row=2, column=1, columnspan=2, sticky="w", padx=(8, 0), pady=(6, 0))
+        self.selector_idioma_md.pack(side="left", padx=(8, 0))
 
         # Resultados.
         columnas = ("paginas", "contenido", "tokens", "estado")
