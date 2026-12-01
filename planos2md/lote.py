@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from planos2md.conversor import Modo, convertir_pdf
+from planos2md.conversor import IDIOMA_MARKDOWN, Modo, convertir_pdf
+from planos2md.i18n import Mensaje
 from planos2md.modelo import ErrorConversion, ResultadoDocumento
 from planos2md.ocr import ConfigOCR
 from planos2md.optimizador import estimar_tokens
@@ -25,18 +26,18 @@ class Trabajo:
 class Resumen:
     trabajo: Trabajo
     resultado: ResultadoDocumento | None = None
-    error: str | None = None
+    error: Mensaje | str | None = None
 
 
-def buscar_trabajos(entradas: list[Path], salida: Path | None) -> tuple[list[Trabajo], list[str]]:
+def buscar_trabajos(entradas: list[Path], salida: Path | None) -> tuple[list[Trabajo], list[Mensaje]]:
     """Los PDFs a convertir (las carpetas se recorren con subcarpetas) y los problemas encontrados."""
     trabajos: list[Trabajo] = []
-    problemas: list[str] = []
+    problemas: list[Mensaje] = []
     for entrada in entradas:
         if entrada.is_dir():
             pdfs = sorted(p for p in entrada.rglob("*") if p.suffix.lower() == ".pdf" and p.is_file())
             if not pdfs:
-                problemas.append(f"La carpeta «{entrada}» no contiene PDFs.")
+                problemas.append(Mensaje("problema.carpeta_sin_pdfs", carpeta=str(entrada)))
             for pdf in pdfs:
                 base = salida / entrada.name / pdf.relative_to(entrada) if salida else pdf
                 trabajos.append(Trabajo(pdf, base.with_suffix(".md")))
@@ -44,9 +45,9 @@ def buscar_trabajos(entradas: list[Path], salida: Path | None) -> tuple[list[Tra
             base = salida / entrada.name if salida else entrada
             trabajos.append(Trabajo(entrada, base.with_suffix(".md")))
         elif entrada.exists():
-            problemas.append(f"«{entrada}» no es un PDF.")
+            problemas.append(Mensaje("problema.no_es_pdf", ruta=str(entrada)))
         else:
-            problemas.append(f"No existe «{entrada}».")
+            problemas.append(Mensaje("problema.no_existe", ruta=str(entrada)))
     return trabajos, problemas
 
 
@@ -71,14 +72,19 @@ def convertir_trabajo(
         trabajo.destino.parent.mkdir(parents=True, exist_ok=True)
         trabajo.destino.write_text(resumen.resultado.markdown, encoding="utf-8")
     except ErrorConversion as exc:
-        resumen.error = str(exc)
+        resumen.error = exc.mensaje
     except Exception as exc:  # no frenar un lote entero por un archivo raro
-        resumen.error = f"Error inesperado: {exc}"
+        resumen.error = Mensaje("error.inesperado", detalle=str(exc))
     return resumen
 
 
-def tipos_texto(resultado: ResultadoDocumento) -> str:
-    return ", ".join(f"{n} {t.etiqueta.lower()}" for t, n in resultado.conteo_tipos().items())
+def tipos_texto(resultado: ResultadoDocumento, idioma: str | None = None) -> str:
+    """"4 texto, 1 plano", en el idioma pedido (por defecto, el de la interfaz)."""
+    return ", ".join(f"{n} {t.etiqueta_en(idioma).lower()}" for t, n in resultado.conteo_tipos().items())
+
+
+def _en(mensaje: Mensaje | str, idioma: str) -> str:
+    return mensaje.texto(idioma) if isinstance(mensaje, Mensaje) else mensaje
 
 
 def carpeta_comun(rutas: list[Path]) -> Path:
@@ -100,13 +106,14 @@ def escribir_indice(carpeta: Path, resumenes: list[Resumen]) -> Path:
         destino = r.trabajo.destino
         enlace = destino.relative_to(carpeta).as_posix() if destino.is_relative_to(carpeta) else destino.as_posix()
         if r.resultado is None:
-            filas.append(f"| {r.trabajo.pdf.name} | – | – | – | – | Error: {r.error} |")
+            filas.append(f"| {r.trabajo.pdf.name} | – | – | – | – | Error: {_en(r.error, IDIOMA_MARKDOWN)} |")
             continue
         res = r.resultado
         planos = "; ".join(p.titulo for p in res.paginas if p.titulo) or "–"
         filas.append(
-            f"| [{r.trabajo.pdf.name}]({enlace.replace(' ', '%20')}) | {res.total_paginas} | {tipos_texto(res)} | "
-            f"{planos.replace('|', '/')} | {estimar_tokens(res.markdown):,} | {'; '.join(res.advertencias) or '–'} |"
+            f"| [{r.trabajo.pdf.name}]({enlace.replace(' ', '%20')}) | {res.total_paginas} | "
+            f"{tipos_texto(res, IDIOMA_MARKDOWN)} | {planos.replace('|', '/')} | {estimar_tokens(res.markdown):,} | "
+            f"{'; '.join(a.texto(IDIOMA_MARKDOWN) for a in res.advertencias) or '–'} |"
         )
     indice = carpeta / NOMBRE_INDICE
     indice.write_text("\n".join(filas) + "\n", encoding="utf-8")

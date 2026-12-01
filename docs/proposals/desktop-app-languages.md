@@ -1,0 +1,207 @@
+# Propuesta: aplicación de escritorio en inglés y español
+
+> Estado: **fase 1 implementada** (decisiones en §8, notas de la implementación en §10). Alcance de esta primera fase: la ventana (`planos2md-gui`).
+> La línea de comandos, el `.md` generado, la documentación y los scripts de instalación quedan para fases siguientes.
+
+## 1. ¿Es posible?
+
+**Sí, y sin dependencias nuevas.** La ventana es Tkinter puro ([gui.py](../../planos2md/gui.py), ~400 líneas) y todos sus textos
+están escritos en un solo lugar (`_construir`, `_dibujar_zona`, `_procesar`…). Cambiarlos de idioma, incluso con la ventana
+abierta, es directo.
+
+El único punto con más trabajo: **parte de lo que se ve en la ventana no lo escribe la ventana**, sino el motor de conversión.
+En la captura [ventana.png](../img/ventana.png):
+
+| Texto en pantalla | De dónde sale |
+|---|---|
+| "Arrastra aquí tus PDFs…", "Elegir PDFs…", "Estado", "Listo. Se creó…" | `gui.py` |
+| "4 texto, 1 plano, 1 escaneada" (columna Contenido) | `TipoPagina.etiqueta` en [modelo.py](../../planos2md/modelo.py) + `tipos_texto` en [lote.py](../../planos2md/lote.py) |
+| "⚠ Texto por OCR, verificar cifras: p. 1" (columna Estado) | advertencias de [conversor.py](../../planos2md/conversor.py) |
+| "✖ No se pudo abrir «x.pdf»: el archivo está dañado…" | `ErrorConversion` en `conversor.py` |
+| "La carpeta «…» no contiene PDFs." (ventana de aviso) | `buscar_trabajos` en `lote.py` |
+| "Tesseract no instalado…", "Faltan los idiomas de OCR…" | [ocr.py](../../planos2md/ocr.py) |
+| "INDICE.md" | nombre fijo en `lote.py` |
+
+Si solo se traduce `gui.py`, la ventana en inglés mostraría la columna *Status* con mensajes en español. Por eso la fase 1
+incluye los **mensajes del motor que llegan a la ventana**, pero **no** el contenido del `.md` (encabezados "Página", "Cajetín",
+etc.), que es una decisión aparte (ver §7).
+
+Inventario aproximado: ~45 textos en `gui.py`, ~15 mensajes del motor (errores, avisos y etiquetas de tipo de página) y ~5 de
+`ocr.py`. Unos **65 textos** en total.
+
+## 2. Cómo se vería
+
+- Al abrir por primera vez: **inglés**.
+- Arriba a la derecha, una lista pequeña: `English ▾` / `Español ▾`.
+- Al cambiarlo, **toda la ventana cambia al instante**, sin reiniciar y sin perder la tabla: títulos, botones, encabezados de
+  columna, la zona de arrastre y también los estados de los archivos ya convertidos.
+- La elección se recuerda para la próxima vez.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Convert PDFs to Markdown for Claude               English ▾ │
+│ Drawings, calculation reports and specs. Everything runs ... │
+│ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐ │
+│      Drop your PDFs or folders here                          │
+│      or click to choose them · the .md is ready for Claude   │
+│ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘ │
+│ [Choose PDFs…] [Choose folder…]                              │
+│ Save the .md: (•) next to each PDF ( ) in another folder     │
+│ [x] Read scans and SHX drawings with OCR (slower)            │
+│ File          Pages  Content              Tokens ≈  Status   │
+│ mixto.pdf         6  4 text, 1 drawing…        962  ⚠ OCR…  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+## 3. Herramienta de traducción: catálogo propio en Python (recomendado)
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Diccionarios Python** (`i18n.py` + `locales/en.py`, `locales/es.py`) | Cero dependencias, sin paso de compilación, funciona igual con `pip install -e` y con `empaquetar.ps1`, fácil de probar | No usa herramientas estándar de traductores (Poedit, Weblate) |
+| `gettext` (stdlib, archivos `.po`/`.mo`) | Estándar de la industria | Hay que compilar `.mo` (necesita `msgfmt` o Babel), extraer cadenas, e incluir los `.mo` en el paquete; mucho andamiaje para 2 idiomas y ~65 textos |
+| Babel / python-i18n | Formatos de número/fecha, plurales | Dependencia nueva; no aporta nada que hoy se necesite |
+
+Con 2 idiomas, ~65 textos y un equipo que no traduce con herramientas externas, el diccionario es lo más simple y robusto.
+Si algún día se suman más idiomas o traductores externos, los diccionarios se convierten a `.po` con un script corto.
+
+### Forma propuesta
+
+```python
+# planos2md/i18n.py
+IDIOMAS = {"en": "English", "es": "Español"}
+POR_DEFECTO = "en"
+
+def t(clave: str, **datos) -> str: ...      # t("estado.listo_indice", indice="INDICE.md", carpeta="gui")
+def idioma() -> str: ...
+def establecer(codigo: str) -> None: ...
+```
+
+```python
+# planos2md/locales/en.py
+TEXTOS = {
+    "ventana.titulo": "Convert PDFs to Markdown for Claude",
+    "estado.listo_indice": "Done. {indice} was created in “{carpeta}”.",
+    "tipo.escaneado": "scanned",
+    ...
+}
+```
+
+- Claves con prefijo por zona (`ventana.`, `zona.`, `tabla.`, `estado.`, `aviso.`, `error.`, `tipo.`) para que sea fácil
+  encontrar cada texto.
+- Si falta una clave en español, se muestra la inglesa (nunca un error ni la clave cruda).
+- Las comillas «» del español pasan a “ ” en inglés: van dentro del texto traducido, no en el código.
+- Plurales: hoy solo hay "archivo(s)". Se resuelve con dos claves (`…_uno` / `…_varios`), sin librería.
+
+## 4. Mensajes del motor: guardar *qué pasó*, traducir *al mostrarlo*
+
+Hoy el motor guarda las advertencias como texto ya escrito (`"Texto por OCR, verificar cifras: p. 1"`). Si se tradujeran en
+el momento de convertir, al cambiar de idioma los archivos ya convertidos seguirían en el idioma anterior.
+
+Propuesta: una clase pequeña en `modelo.py`:
+
+```python
+@dataclass(frozen=True)
+class Mensaje:
+    clave: str             # "aviso.ocr_verificar"
+    datos: dict            # {"paginas": "1-3"}
+    def __str__(self): return t(self.clave, **self.datos)
+```
+
+- `ResultadoDocumento.advertencias`, `ResultadoPagina.advertencias`, `ErrorConversion` y los `problemas` de `buscar_trabajos`
+  pasan a llevar `Mensaje` en vez de `str`.
+- Como `Mensaje` tiene `__str__`, el código que hoy hace `"; ".join(...)` o `f"{error}"` sigue funcionando casi sin cambios.
+- La ventana guarda el `Resumen` de cada fila y, al cambiar el idioma, vuelve a pintar la fila.
+- `TipoPagina.etiqueta` pasa a usar `t("tipo.<valor>")`.
+
+**El `.md` no cambia en la fase 1**: lo que se escribe dentro del `.md` (advertencias en la cabecera YAML, "Página", "Cajetín",
+`INDICE.md`) se sigue generando en español, fijando el idioma al escribir. Así los `.md` existentes, la skill `planos2md` y el
+agente `lector-planos` siguen funcionando igual.
+
+## 5. Qué idioma se usa al abrir
+
+Orden propuesto:
+
+1. El que el usuario eligió la última vez, guardado en `%APPDATA%\planos2md\config.json` (`{"idioma": "es"}`).
+2. Si no hay elección guardada: **inglés**.
+
+Opción a decidir (§8): en el paso 2, detectar el idioma de Windows y abrir en español si Windows está en español. Es más
+amable para usuarios hispanohablantes, pero contradice "inglés como idioma principal" en la primera apertura.
+
+También se puede forzar desde la línea de comandos para pruebas o accesos directos: `planos2md-gui --idioma es`.
+
+Si el archivo de configuración no se puede leer o escribir (permisos, carpeta bloqueada), la ventana abre en inglés y sigue
+funcionando: la preferencia nunca impide convertir.
+
+## 6. Cambios por archivo
+
+| Archivo | Cambio |
+|---|---|
+| `planos2md/i18n.py` (nuevo) | `t()`, idioma actual, suscripción a cambios, lectura/escritura de `config.json` |
+| `planos2md/locales/en.py`, `es.py` (nuevos) | Los catálogos |
+| `planos2md/gui.py` | Textos con `t()`. Los widgets con texto se registran y un método `_aplicar_idioma()` los actualiza; la zona de arrastre ya se redibuja sola. Selector de idioma arriba a la derecha. La tabla guarda el `Resumen` por fila para repintarla. Títulos de los diálogos de archivo traducidos |
+| `planos2md/modelo.py` | Clase `Mensaje`; `TipoPagina.etiqueta` con `t()` |
+| `planos2md/conversor.py`, `lote.py`, `ocr.py` | Avisos y errores como `Mensaje`; el `.md` y el `INDICE.md` se escriben en español fijo |
+| `planos2md/cli.py` | Sin cambios visibles en la fase 1 (sigue en español), pero imprime `str(mensaje)` |
+| `tests/` | `conftest.py` fija el idioma por prueba. Las pruebas de la ventana que comparan textos ("✔ Listo", "dañado") se ajustan. Pruebas nuevas: ambos catálogos tienen las mismas claves y los mismos `{marcadores}`; cambiar de idioma con la ventana abierta repinta títulos y filas; config corrupta ⇒ inglés |
+| `docs/` | `DESARROLLO.md`: cómo agregar o cambiar un texto. `USO.md`: el selector de idioma. Nueva captura en inglés |
+
+Límites conocidos, propios de Windows y no del proyecto:
+
+- Los botones de los cuadros de diálogo del sistema (Aceptar/Cancelar en `messagebox` y en el selector de archivos) salen en
+  el idioma de Windows, no en el de la aplicación. Los títulos y mensajes sí se traducen.
+- El nombre del acceso "Enviar a > PDF a Markdown (planos2md)" lo crea `instalar.ps1`; se trata en la fase de instaladores.
+
+## 7. Fases siguientes (para tenerlas a la vista)
+
+1. **Ventana** ← esta propuesta.
+2. **Línea de comandos**: `--help`, tabla de resultados y avisos con el mismo catálogo; opción `--idioma` y variable
+   `PLANOS2MD_LANG`.
+3. **Idioma del `.md` generado**: encabezados ("Page 3 · Drawing", "Title block"), cabecera YAML e `INDICE.md`/`INDEX.md`.
+   Decisión clave: ¿lo define el idioma de la interfaz o una opción aparte? Recomiendo **opción aparte**, porque el `.md` lo lee
+   Claude, no el usuario, y cambiarlo afecta a la skill `planos2md`, al agente `lector-planos` y a las búsquedas de "Página N".
+   *Nota*: las palabras clave que reconocen los cajetines en `ruta_plano.py` (PLANO, LÁMINA, SHEET, DRAWING…) ya reconocen
+   ambos idiomas y no se tocan: dependen del idioma del PDF, no del de la aplicación.
+4. **Documentación e instaladores**: README y `docs/` en inglés con versión en español (`README.es.md`), mensajes de
+   `instalar.ps1`/`desinstalar.ps1`, nombre del acceso directo. Pasar comentarios y nombres del código a inglés sería una fase
+   aparte y opcional: es un cambio grande (todo el código usa nombres en español) que no aporta nada al usuario final.
+
+## 8. Decisiones tomadas (2026-12-01)
+
+1. **Primera apertura**: siempre **inglés**, sin detectar el idioma de Windows. Después se usa el idioma guardado.
+2. **Selector**: **lista desplegable** arriba a la derecha (`English ▾` / `Español ▾`).
+3. **Mensajes del motor en la ventana**: **se traducen en la fase 1**, con `Mensaje` (§4), para que la columna Estado y los
+   avisos sigan el idioma elegido.
+4. **Vocabulario técnico en inglés**:
+
+   | Español | Inglés |
+   |---|---|
+   | plano | drawing |
+   | memoria de cálculo | calculation report |
+   | especificaciones | specifications |
+   | cajetín | title block |
+   | escaneada | scanned |
+   | plano sin capa de texto | drawing without text layer |
+   | texto | text |
+   | vacía | blank |
+
+## 9. Estimación
+
+Fase 1 completa (catálogos, ventana, mensajes del motor, pruebas y documentación): un cambio mediano, del orden de
+400–600 líneas entre código nuevo, catálogos y pruebas, sin dependencias nuevas y sin cambiar el `.md` que se genera.
+
+## 10. Notas de la implementación (fase 1)
+
+- Código: [i18n.py](../../planos2md/i18n.py), [locales/en.py](../../planos2md/locales/en.py),
+  [locales/es.py](../../planos2md/locales/es.py); cambios en `gui.py`, `modelo.py`, `conversor.py`, `lote.py`, `ocr.py` y `cli.py`.
+- Capturas: [window-en.png](../img/window-en.png) y [ventana.png](../img/ventana.png).
+- Cambios respecto a la propuesta:
+  - Sin el globo 🌐 en el selector: Tk 8.6 en Windows no dibuja bien los emojis fuera del plano básico de Unicode.
+    Cada opción se escribe en su propio idioma ("English", "Español"), así se reconoce sin leer el otro.
+  - Sin `al_cambiar()`: la ventana cambia el idioma y se repinta ella misma (`Aplicacion.cambiar_idioma`).
+    Una suscripción global dejaba referencias a ventanas ya cerradas.
+  - En inglés, el aviso de OCR quedó en *"OCR text, verify figures: p. N"*, más corto, para que entre en la columna *Status*.
+  - `ErrorConversion` acepta un `Mensaje` o un texto simple: `recorte.py` todavía usa texto en español (fase 2).
+- La consola fija el español al empezar (`cli.py`) hasta la fase 2. El `.md` y el `INDICE.md` se escriben en español
+  (`conversor.IDIOMA_MARKDOWN`) hasta decidir la fase 3.
+- Pruebas nuevas en `tests/test_i18n.py` y `tests/test_gui.py`. Las pruebas fijan el español y usan un `config.json`
+  temporal (`tests/conftest.py`), así nunca cambian la preferencia real del usuario.

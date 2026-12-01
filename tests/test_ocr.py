@@ -22,7 +22,7 @@ def test_escaneo_se_lee_como_documento(pdfs):
     assert pagina.ocr
     assert "hormigón armado" in pagina.markdown
     assert "## Página 1 · Escaneada (OCR)" in resultado.markdown
-    assert resultado.advertencias == ["Texto por OCR, verificar cifras: p. 1"]
+    assert [str(a) for a in resultado.advertencias] == ["Texto por OCR, verificar cifras: p. 1"]
 
 
 @requiere_ocr
@@ -55,7 +55,7 @@ def test_ocr_en_un_documento_mixto_solo_toca_la_pagina_escaneada(pdfs):
 
 def test_sin_ocr_queda_el_aviso(pdfs):
     resultado = convertir_pdf(pdfs["shx"])
-    assert resultado.advertencias == ["Sin texto (requiere OCR): p. 1"]
+    assert [str(a) for a in resultado.advertencias] == ["Sin texto (requiere OCR): p. 1"]
     assert "Requiere OCR" in resultado.markdown
 
 
@@ -71,7 +71,7 @@ def test_corrige_diametro_leido_como_arroba(leido, corregido):
 def test_idioma_faltante_avisa_y_usa_los_demas():
     config, avisos = ocr.preparar("spa+zzz")
     assert config is not None and config.idiomas == "spa"
-    assert "zzz" in avisos[0]
+    assert "zzz" in str(avisos[0])
 
 
 def test_sin_idiomas_disponibles_no_hay_ocr():

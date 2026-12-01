@@ -27,6 +27,7 @@ Cada `.md` queda **junto a su PDF**, con el mismo nombre: `estructuras.pdf` → 
 
 | Parte | Para qué sirve |
 |---|---|
+| **Idioma** (arriba a la derecha) | *English* (por defecto) o *Español*. Cambia toda la ventana al instante, también los resultados ya convertidos, y se recuerda para la próxima vez. El `.md` generado sigue en español. |
 | **Zona punteada** | Arrastra aquí PDFs o carpetas (las subcarpetas también se recorren). También puedes hacer clic en ella, o usar **Elegir PDFs…** y **Elegir carpeta…**. |
 | **Guardar el .md** | *Junto a cada PDF* (por defecto) o *en otra carpeta*. |
 | **Leer escaneos y planos SHX con OCR** | Activado por defecto. Desactívalo para ir más rápido si sabes que no hay escaneos. Al lado se ve si Tesseract está listo. |

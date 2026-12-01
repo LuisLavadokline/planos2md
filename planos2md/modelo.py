@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
+from planos2md.i18n import Mensaje, traducir
+
 
 class TipoPagina(StrEnum):
     TEXTO = "texto"
@@ -14,17 +16,25 @@ class TipoPagina(StrEnum):
 
     @property
     def etiqueta(self) -> str:
-        return {
-            TipoPagina.TEXTO: "Texto",
-            TipoPagina.PLANO: "Plano",
-            TipoPagina.PLANO_SIN_TEXTO: "Plano sin capa de texto",
-            TipoPagina.ESCANEADO: "Escaneada",
-            TipoPagina.VACIA: "Vacía",
-        }[self]
+        """Nombre para mostrar, en el idioma actual de la interfaz."""
+        return self.etiqueta_en(None)
+
+    def etiqueta_en(self, idioma: str | None) -> str:
+        return traducir(f"tipo.{self.value}", idioma)
 
 
 class ErrorConversion(Exception):
-    """Error con un mensaje pensado para el usuario final."""
+    """Error con un mensaje pensado para el usuario final.
+
+    Con un `Mensaje` se traduce al idioma de la interfaz; un texto simple se muestra tal cual.
+    """
+
+    def __init__(self, mensaje: Mensaje | str):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+    def __str__(self) -> str:
+        return str(self.mensaje)
 
 
 @dataclass
@@ -45,7 +55,7 @@ class ResultadoPagina:
     tipo: TipoPagina
     markdown: str
     titulo: str | None = None  # p. ej. "E-201 — Planta de cimentación"
-    advertencias: list[str] = field(default_factory=list)
+    advertencias: list[Mensaje] = field(default_factory=list)
     ocr: bool = False  # el texto se obtuvo por OCR
 
 
@@ -56,7 +66,7 @@ class ResultadoDocumento:
     paginas: list[ResultadoPagina]
     markdown: str
     caracteres_brutos: int  # texto extraído sin procesar, como referencia
-    advertencias: list[str] = field(default_factory=list)
+    advertencias: list[Mensaje] = field(default_factory=list)
 
     def conteo_tipos(self) -> dict[TipoPagina, int]:
         conteo: dict[TipoPagina, int] = {}

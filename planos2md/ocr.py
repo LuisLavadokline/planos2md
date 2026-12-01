@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pymupdf
 
+from planos2md.i18n import Mensaje
+
 IDIOMAS_POR_DEFECTO = "spa+eng"
 DPI_POR_DEFECTO = 300
 # Tope de píxeles por lado: un A0 a 300 ppp ocupa demasiada memoria y tiempo.
@@ -98,24 +100,18 @@ def _asegurar_fuente_pdf(tessdata: Path, tesseract: Path) -> bool:
         return False
 
 
-def preparar(idiomas: str = IDIOMAS_POR_DEFECTO, dpi: int = DPI_POR_DEFECTO) -> tuple[ConfigOCR | None, list[str]]:
+def preparar(idiomas: str = IDIOMAS_POR_DEFECTO, dpi: int = DPI_POR_DEFECTO) -> tuple[ConfigOCR | None, list[Mensaje]]:
     """Busca Tesseract y los idiomas. Devuelve la configuración y avisos para el usuario."""
     pedidos = [i for i in idiomas.split("+") if i]
     tessdata = buscar_tessdata(pedidos)
     if tessdata is None:
-        return None, [
-            "No se encontró Tesseract (OCR): las páginas escaneadas y los planos SHX quedarán sin texto. "
-            "Instálalo con: winget install UB-Mannheim.TesseractOCR"
-        ]
+        return None, [Mensaje("ocr.falta_tesseract")]
     disponibles = idiomas_disponibles(tessdata)
     usables = [i for i in pedidos if i in disponibles]
     avisos = []
     faltan = [i for i in pedidos if i not in disponibles]
     if faltan:
-        avisos.append(
-            f"Faltan los idiomas de OCR {', '.join(faltan)} en {tessdata}. "
-            "Descarga el archivo .traineddata de github.com/tesseract-ocr/tessdata_fast y cópialo ahí."
-        )
+        avisos.append(Mensaje("ocr.faltan_idiomas", idiomas=", ".join(faltan), carpeta=str(tessdata)))
     if not usables:
         return None, avisos
     tesseract = buscar_tesseract()

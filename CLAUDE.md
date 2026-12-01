@@ -12,7 +12,8 @@ Convierte PDFs de ingeniería civil (planos, memorias, especificaciones) a Markd
 
 - Código en `planos2md/`, pruebas en `tests/` (generan PDFs sintéticos con `tests/muestras.py`).
 - Pruebas: `./.venv/Scripts/python.exe -m pytest`
-- Mensajes, comentarios y documentación en español; valores por defecto que funcionen sin configurar.
+- Comentarios y documentación en español; valores por defecto que funcionen sin configurar.
+- La ventana está en inglés (por defecto) y español: sus textos y los avisos del motor van en `planos2md/locales/en.py` y `es.py` (siempre los dos) y se piden con `t("clave")` o `Mensaje("clave", ...)`; nunca texto fijo en el código. La consola y el `.md` siguen en español por ahora. Plan por fases: `docs/proposals/desktop-app-languages.md`.
 - Versiones probadas en `requisitos-probados.txt`: PyMuPDF 2.x es necesario (`find_tables(use_layout=False)`).
 - Arquitectura y decisiones: `docs/DESARROLLO.md`.
 - `pruebas_reales/` guarda conversiones de planos de clientes: no se versiona ni se comparte.

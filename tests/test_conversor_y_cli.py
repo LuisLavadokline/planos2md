@@ -20,7 +20,7 @@ def test_documento_mixto_va_por_rutas_distintas(pdfs):
     tipos = [p.tipo for p in resultado.paginas]
     assert tipos == [TipoPagina.TEXTO] * 4 + [TipoPagina.PLANO, TipoPagina.ESCANEADO]
     assert "## Página 5 · Plano · E-201 — Planta de cimentación" in resultado.markdown
-    assert resultado.advertencias == ["Sin texto (requiere OCR): p. 6"]
+    assert [str(a) for a in resultado.advertencias] == ["Sin texto (requiere OCR): p. 6"]
 
 
 def test_juego_de_planos_deja_lo_comun_una_sola_vez(pdfs):

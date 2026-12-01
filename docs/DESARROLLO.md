@@ -22,6 +22,8 @@ PDF ─► conversor.convertir_pdf
 | Módulo | Responsabilidad |
 |---|---|
 | `modelo.py` | Tipos compartidos: `TipoPagina`, `MetricasPagina`, `ResultadoPagina`, `ResultadoDocumento`, `ErrorConversion` (mensajes para el usuario final). |
+| `i18n.py` | Idiomas de la interfaz (inglés por defecto, español): `t("clave")`, `Mensaje` (avisos y errores que se traducen al mostrarlos) y el idioma guardado en `%APPDATA%\planos2md\config.json`. |
+| `locales/` | Catálogos de textos: `en.py` y `es.py`, con las mismas claves. |
 | `clasificador.py` | Mide cada página (caracteres, trazos, cobertura de imágenes, formato de hoja) y decide su tipo. |
 | `ruta_texto.py` | Páginas de documento: MarkItDown, de a una página para conservar el número de página. |
 | `ruta_plano.py` | Planos: líneas de texto a partir de palabras, cajetín (campos, tablas de texto, título sin etiqueta), tablas dibujadas, notas (con sangría francesa), etiquetas y cotas. |
@@ -30,7 +32,7 @@ PDF ─► conversor.convertir_pdf
 | `conversor.py` | Orquesta una conversión y arma el Markdown final. |
 | `lote.py` | Lotes: qué PDFs convertir, dónde guardar, `INDICE.md`, `--solo-nuevos`. Lo usan la consola y la ventana. |
 | `cli.py` | Comando `planos2md`. |
-| `gui.py` | Ventana `planos2md-gui` (Tkinter + tkinterdnd2). Convierte en un hilo aparte y avisa a la ventana por una cola. |
+| `gui.py` | Ventana `planos2md-gui` (Tkinter + tkinterdnd2). Convierte en un hilo aparte y avisa a la ventana por una cola. Cambia de idioma al instante: guarda la clave de cada texto y el estado de cada fila para repintarlos. |
 | `recorte.py` | Comando `planos2md-recorte`: PNG de una zona o alrededor de un texto. |
 
 Integración con Claude Code: `.claude/skills/planos2md/SKILL.md` (procedimiento), `.claude/agents/lector-planos.md` (agente para lecturas grandes) y `CLAUDE.md` (contexto del proyecto).
@@ -101,6 +103,8 @@ Después borra la línea de `planos2md` si aparece y vuelve a poner el comentari
 **Agregar un idioma al OCR.** Copia `xxx.traineddata` de [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) a `ocr/tessdata/`. Para que sea el valor por defecto, cambia `IDIOMAS_POR_DEFECTO` en `ocr.py`.
 
 **Reconocer más etiquetas de cajetín.** Agrega la palabra clave (en mayúsculas y sin tildes) a `_CLAVES_CAJETIN` en `ruta_plano.py`. Si puede ir en medio de la etiqueta («HKS PROJECT NUMBER»), agrégala también a `_RE_CLAVE_INTERNA`.
+
+**Agregar o cambiar un texto de la ventana.** Agrega la clave en `planos2md/locales/en.py` y en `es.py`, con los mismos `{marcadores}`, y úsala con `t("clave", dato=valor)`. Los avisos y errores del motor se crean como `Mensaje("clave", dato=valor)`: se traducen recién al mostrarlos, y en el `.md` se escriben con `mensaje.texto(IDIOMA_MARKDOWN)`. `tests/test_i18n.py` revisa que las dos listas tengan las mismas claves y que todas las claves usadas en el código existan.
 
 **Cambiar la skill.** Edita `.claude/skills/planos2md/SKILL.md`. Usa rutas relativas al proyecto (`./.venv/Scripts/…`): el instalador las cambia a absolutas solo para la copia global (`-SkillGlobal`).
 

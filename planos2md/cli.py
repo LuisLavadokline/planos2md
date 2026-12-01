@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn
 from rich.table import Table
 
-from planos2md import __version__, ocr
+from planos2md import __version__, i18n, ocr
 from planos2md.lote import Resumen, buscar_trabajos, cerrar_lote, convertir_trabajo, esta_al_dia, tipos_texto
 from planos2md.optimizador import estimar_tokens, tokens_de_caracteres
 
@@ -48,6 +48,7 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    i18n.establecer("es")  # la consola sigue en español hasta la fase 2 (ver docs/proposals/desktop-app-languages.md)
     args = _argumentos(argv)
     consola = Console()
     trabajos, problemas = buscar_trabajos(args.entradas, args.salida)
@@ -89,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         res = r.resultado
         tokens = estimar_tokens(res.markdown)
         brutos = tokens_de_caracteres(res.caracteres_brutos)
-        estado = "[yellow]" + "; ".join(res.advertencias) + "[/]" if res.advertencias else "[green]OK[/]"
+        estado = "[yellow]" + "; ".join(map(str, res.advertencias)) + "[/]" if res.advertencias else "[green]OK[/]"
         tabla.add_row(res.fuente.name, str(res.total_paginas), tipos_texto(res), f"{brutos:,}", f"{tokens:,}", estado)
     consola.print(tabla)
     consola.print("[dim]Tokens estimados (≈4 caracteres por token). «Texto PDF» es el texto bruto que trae el PDF, sin contar las imágenes de página que Claude procesa al leer un PDF directamente.[/]")

@@ -8,20 +8,20 @@ from typing import Callable, Literal
 import pymupdf
 
 from planos2md import __version__, clasificador, ocr, optimizador, ruta_plano, ruta_texto
+from planos2md.i18n import Mensaje
 from planos2md.modelo import ErrorConversion, MetricasPagina, ResultadoDocumento, ResultadoPagina, TipoPagina
 from planos2md.ocr import ConfigOCR
 
 Modo = Literal["auto", "documento", "plano"]
 
+# El .md lo lee Claude: por ahora se escribe siempre en español, sea cual sea el idioma de la ventana.
+IDIOMA_MARKDOWN = "es"
+
 _AVISO_SIN_TEXTO = {
-    TipoPagina.ESCANEADO: "Página escaneada (imagen) sin capa de texto. Requiere OCR.",
-    TipoPagina.PLANO_SIN_TEXTO: (
-        "Plano con textos convertidos en líneas (fuentes SHX de AutoCAD); "
-        "no hay texto que extraer. Requiere OCR."
-    ),
+    TipoPagina.ESCANEADO: "aviso.escaneada_sin_texto",
+    TipoPagina.PLANO_SIN_TEXTO: "aviso.plano_shx_sin_texto",
     TipoPagina.VACIA: None,
 }
-_AVISO_OCR_VACIO = "El OCR no encontró texto legible en esta página."
 
 
 def parsear_paginas(rango: str, total: int) -> list[int]:
@@ -37,10 +37,10 @@ def parsear_paginas(rango: str, total: int) -> list[int]:
             else:
                 desde = hasta = int(parte)
         except ValueError:
-            raise ErrorConversion(f"Rango de páginas no válido: «{rango}». Ejemplo correcto: 1-3,7") from None
+            raise ErrorConversion(Mensaje("error.rango_invalido", rango=rango)) from None
         indices.update(range(max(desde, 1) - 1, min(hasta, total)))
     if not indices:
-        raise ErrorConversion(f"El rango «{rango}» no incluye ninguna página (el PDF tiene {total}).")
+        raise ErrorConversion(Mensaje("error.rango_vacio", rango=rango, total=total))
     return sorted(indices)
 
 
@@ -48,19 +48,16 @@ def _abrir(ruta: Path) -> pymupdf.Document:
     try:
         doc = pymupdf.open(ruta)
     except Exception as exc:
-        raise ErrorConversion(f"No se pudo abrir «{ruta.name}»: el archivo está dañado o no es un PDF.") from exc
+        raise ErrorConversion(Mensaje("error.danado", nombre=ruta.name)) from exc
     if not doc.is_pdf:
         doc.close()
-        raise ErrorConversion(f"«{ruta.name}» no es un PDF.")
+        raise ErrorConversion(Mensaje("error.no_es_pdf", nombre=ruta.name))
     if doc.needs_pass:
         doc.close()
-        raise ErrorConversion(
-            f"«{ruta.name}» está protegido con contraseña. Ábrelo en tu visor de PDF, "
-            "guárdalo sin contraseña y vuelve a intentarlo."
-        )
+        raise ErrorConversion(Mensaje("error.contrasena", nombre=ruta.name))
     if doc.page_count == 0:
         doc.close()
-        raise ErrorConversion(f"«{ruta.name}» no tiene páginas.")
+        raise ErrorConversion(Mensaje("error.sin_paginas", nombre=ruta.name))
     return doc
 
 
@@ -127,12 +124,16 @@ def _convertir_pagina(
         return ResultadoPagina(numero, tipo, ruta_texto.convertir_pagina(doc, indice))
     if tipo == TipoPagina.PLANO:
         return _pagina_plano(numero, tipo, page, metricas)
-    aviso = _AVISO_SIN_TEXTO[tipo]
-    if aviso is None:
+    clave = _AVISO_SIN_TEXTO[tipo]
+    if clave is None:
         return ResultadoPagina(numero, tipo, "_(página en blanco)_")
     if config_ocr is not None:
         return _pagina_con_ocr(numero, tipo, page, metricas, config_ocr)
-    return ResultadoPagina(numero, tipo, f"> **Aviso:** {aviso}", advertencias=[aviso])
+    return _pagina_con_aviso(numero, tipo, Mensaje(clave))
+
+
+def _pagina_con_aviso(numero: int, tipo: TipoPagina, aviso: Mensaje) -> ResultadoPagina:
+    return ResultadoPagina(numero, tipo, f"> **Aviso:** {aviso.texto(IDIOMA_MARKDOWN)}", advertencias=[aviso])
 
 
 def _pagina_plano(
@@ -158,11 +159,10 @@ def _pagina_con_ocr(
     try:
         textpage = ocr.reconocer(page, config_ocr, es_plano)
     except Exception as exc:  # p. ej. memoria insuficiente en hojas enormes
-        aviso = f"Falló el OCR de esta página: {exc}"
-        return ResultadoPagina(numero, tipo, f"> **Aviso:** {aviso}", advertencias=[aviso])
+        return _pagina_con_aviso(numero, tipo, Mensaje("aviso.ocr_fallo", detalle=str(exc)))
     texto = page.get_text(textpage=textpage)
     if len(texto.strip()) < clasificador.MIN_CARACTERES_CON_TEXTO:
-        return ResultadoPagina(numero, tipo, f"> **Aviso:** {_AVISO_OCR_VACIO}", advertencias=[_AVISO_OCR_VACIO])
+        return _pagina_con_aviso(numero, tipo, Mensaje("aviso.ocr_vacio"))
     if es_plano:
         return _pagina_plano(numero, tipo, page, metricas, textpage)
     return ResultadoPagina(numero, tipo, optimizador.limpiar(texto), ocr=True)
@@ -184,18 +184,18 @@ def _extraer_comunes_de_planos(resultados: list[ResultadoPagina]) -> str:
     return comunes
 
 
-def _advertencias_documento(resultados: list[ResultadoPagina]) -> list[str]:
+def _advertencias_documento(resultados: list[ResultadoPagina]) -> list[Mensaje]:
     advertencias = []
     con_ocr = [r.numero for r in resultados if r.ocr]
     if con_ocr:
-        advertencias.append(f"Texto por OCR, verificar cifras: p. {_rangos(con_ocr)}")
+        advertencias.append(Mensaje("aviso.ocr_verificar", paginas=_rangos(con_ocr)))
     sin_texto = [
         r.numero
         for r in resultados
         if r.tipo in (TipoPagina.ESCANEADO, TipoPagina.PLANO_SIN_TEXTO) and not r.ocr
     ]
     if sin_texto:
-        advertencias.append(f"Sin texto (requiere OCR): p. {_rangos(sin_texto)}")
+        advertencias.append(Mensaje("aviso.sin_texto", paginas=_rangos(sin_texto)))
     return advertencias
 
 
@@ -224,7 +224,7 @@ def _ensamblar(
     resultados: list[ResultadoPagina],
     quitadas: list[str],
     comunes: str,
-    advertencias: list[str],
+    advertencias: list[Mensaje],
 ) -> str:
     conteo: dict[str, int] = {}
     for r in resultados:
@@ -243,7 +243,7 @@ def _ensamblar(
         cabecera += [f"  - {_yaml(q)}" for q in quitadas]
     if advertencias:
         cabecera.append("advertencias:")
-        cabecera += [f"  - {_yaml(a)}" for a in advertencias]
+        cabecera += [f"  - {_yaml(a.texto(IDIOMA_MARKDOWN))}" for a in advertencias]
     cabecera += [f"generado: {date.today().isoformat()} con planos2md {__version__}", "---"]
 
     cuerpo = []
@@ -255,7 +255,7 @@ def _ensamblar(
     for r in resultados:
         titulo = f"## Página {r.numero}"
         if r.tipo != TipoPagina.TEXTO:
-            titulo += f" · {r.tipo.etiqueta}"
+            titulo += f" · {r.tipo.etiqueta_en(IDIOMA_MARKDOWN)}"
         if r.ocr:
             titulo += " (OCR)"
         if r.titulo:

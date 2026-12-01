@@ -3,6 +3,10 @@
 Se abre con `planos2md-gui` (o desde "Enviar a" de Windows con archivos ya elegidos).
 La conversión corre en un hilo aparte y avisa a la ventana por una cola, así la
 ventana nunca se congela.
+
+Inglés o español: la lista de arriba a la derecha cambia el idioma al instante. Cada
+texto se guarda por su clave (y cada fila por su estado o su `Resumen`) para volver
+a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` fuerza un idioma.
 """
 
 import os
@@ -14,7 +18,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 import tkinter as tk
 
-from planos2md import __version__, ocr
+from planos2md import __version__, i18n, ocr
+from planos2md.i18n import t
 from planos2md.lote import Resumen, Trabajo, buscar_trabajos, cerrar_lote, convertir_trabajo, tipos_texto
 from planos2md.optimizador import estimar_tokens
 
@@ -30,6 +35,14 @@ COLOR_ZONA_ACTIVA = "#e8f1fd"
 COLOR_BORDE = "#9aa5b1"
 COLOR_TEXTO_SUAVE = "#5f6b7a"
 INTERVALO_MS = 100
+COLUMNAS = (
+    ("#0", "tabla.archivo"),
+    ("paginas", "tabla.paginas"),
+    ("contenido", "tabla.contenido"),
+    ("tokens", "tabla.tokens"),
+    ("estado", "tabla.estado"),
+)
+ESTADOS_SIMPLES = {"cola": "fila.en_cola", "convirtiendo": "fila.convirtiendo", "cancelado": "fila.cancelado"}
 
 
 @dataclass
@@ -48,9 +61,9 @@ class Conversor(threading.Thread):
         self.eventos = eventos
         self.lotes: queue.Queue[Lote] = queue.Queue()
         self.cancelar = threading.Event()
-        self._config_ocr: tuple[ocr.ConfigOCR | None, list[str]] | None = None
+        self._config_ocr: tuple[ocr.ConfigOCR | None, list[i18n.Mensaje]] | None = None
 
-    def config_ocr(self) -> tuple[ocr.ConfigOCR | None, list[str]]:
+    def config_ocr(self) -> tuple[ocr.ConfigOCR | None, list[i18n.Mensaje]]:
         if self._config_ocr is None:
             self._config_ocr = ocr.preparar()
         return self._config_ocr
@@ -87,6 +100,13 @@ class Aplicacion:
         self.pendientes = 0
         self.ultimo_indice: Path | None = None
 
+        # Lo necesario para repintar al cambiar de idioma.
+        self._traducibles: list[tuple[tk.Widget, str]] = []  # widget y clave de su texto
+        self.estado_fila: dict[str, tuple] = {}  # id de fila -> ("cola",) | ("pagina", 3, 10) | ("fin", Resumen) …
+        self._estado: tuple[str, dict] = ("estado.inicio", {})  # barra de estado: clave y datos
+        self._ocr: tuple[ocr.ConfigOCR | None, list[i18n.Mensaje]] | None = None  # None mientras se busca
+        self._zona_activa = False
+
         self.guardar_junto = tk.BooleanVar(value=True)
         self.carpeta_salida: Path | None = None
         self.usar_ocr = tk.BooleanVar(value=True)
@@ -103,7 +123,6 @@ class Aplicacion:
 
     def _construir(self) -> None:
         r = self.raiz
-        r.title("planos2md — PDF a Markdown")
         r.geometry(f"{self._px(900)}x{self._px(640)}")
         r.minsize(self._px(720), self._px(520))
         r.configure(bg=COLOR_FONDO)
@@ -124,12 +143,17 @@ class Aplicacion:
         marco = ttk.Frame(r, padding=(self._px(20), self._px(16)))
         marco.pack(fill="both", expand=True)
 
-        ttk.Label(marco, text="Convertir PDFs a Markdown para Claude", style="Titulo.TLabel").pack(anchor="w")
-        ttk.Label(
-            marco,
-            text="Planos, memorias de cálculo y especificaciones. Todo se procesa en esta computadora.",
-            style="Suave.TLabel",
-        ).pack(anchor="w", pady=(2, 12))
+        # Título y, a la derecha, el idioma (cada opción escrita en su propio idioma).
+        cabecera = ttk.Frame(marco)
+        cabecera.pack(fill="x")
+        self.selector_idioma = ttk.Combobox(
+            cabecera, state="readonly", values=list(i18n.IDIOMAS.values()), width=10, font=(FUENTE, 10)
+        )
+        self.selector_idioma.set(i18n.IDIOMAS[i18n.idioma()])
+        self.selector_idioma.bind("<<ComboboxSelected>>", self._al_elegir_idioma)
+        self.selector_idioma.pack(side="right", anchor="n")
+        self._traducible(ttk.Label(cabecera, style="Titulo.TLabel"), "ventana.titulo").pack(side="left", anchor="w")
+        self._traducible(ttk.Label(marco, style="Suave.TLabel"), "ventana.subtitulo").pack(anchor="w", pady=(2, 12))
 
         # Zona para soltar archivos.
         self.zona = tk.Canvas(marco, height=self._px(120), bg=COLOR_ZONA, highlightthickness=0, cursor="hand2")
@@ -144,35 +168,35 @@ class Aplicacion:
 
         botones = ttk.Frame(marco)
         botones.pack(fill="x", pady=(8, 0))
-        ttk.Button(botones, text="Elegir PDFs…", command=self._elegir_pdfs).pack(side="left")
-        ttk.Button(botones, text="Elegir carpeta…", command=self._elegir_carpeta).pack(side="left", padx=(8, 0))
+        self._traducible(ttk.Button(botones, command=self._elegir_pdfs), "boton.elegir_pdfs").pack(side="left")
+        self._traducible(ttk.Button(botones, command=self._elegir_carpeta), "boton.elegir_carpeta").pack(
+            side="left", padx=(8, 0)
+        )
 
         # Opciones.
         opciones = ttk.Frame(marco)
         opciones.pack(fill="x", pady=(14, 6))
-        ttk.Label(opciones, text="Guardar el .md:").grid(row=0, column=0, sticky="w")
-        ttk.Radiobutton(
-            opciones, text="junto a cada PDF", variable=self.guardar_junto, value=True
-        ).grid(row=0, column=1, sticky="w", padx=(8, 0))
-        ttk.Radiobutton(
-            opciones, text="en otra carpeta", variable=self.guardar_junto, value=False, command=self._elegir_salida
+        self._traducible(ttk.Label(opciones), "opcion.guardar").grid(row=0, column=0, sticky="w")
+        self._traducible(ttk.Radiobutton(opciones, variable=self.guardar_junto, value=True), "opcion.junto").grid(
+            row=0, column=1, sticky="w", padx=(8, 0)
+        )
+        self._traducible(
+            ttk.Radiobutton(opciones, variable=self.guardar_junto, value=False, command=self._elegir_salida),
+            "opcion.otra_carpeta",
         ).grid(row=0, column=2, sticky="w", padx=(12, 0))
         self.etiqueta_salida = ttk.Label(opciones, text="", style="Suave.TLabel")
         self.etiqueta_salida.grid(row=0, column=3, sticky="w", padx=(8, 0))
-        ttk.Checkbutton(
-            opciones, text="Leer escaneos y planos SHX con OCR (más lento)", variable=self.usar_ocr
-        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        self.etiqueta_ocr = ttk.Label(opciones, text="Buscando Tesseract…", style="Suave.TLabel")
+        self._traducible(ttk.Checkbutton(opciones, variable=self.usar_ocr), "opcion.ocr").grid(
+            row=1, column=0, columnspan=3, sticky="w", pady=(6, 0)
+        )
+        self.etiqueta_ocr = ttk.Label(opciones, style="Suave.TLabel")
         self.etiqueta_ocr.grid(row=1, column=3, sticky="w", padx=(8, 0), pady=(6, 0))
 
         # Resultados.
         columnas = ("paginas", "contenido", "tokens", "estado")
         self.tabla = ttk.Treeview(marco, columns=columnas, show="tree headings", selectmode="browse")
-        self.tabla.heading("#0", text="Archivo", anchor="w")
-        self.tabla.heading("paginas", text="Páginas")
-        self.tabla.heading("contenido", text="Contenido", anchor="w")
-        self.tabla.heading("tokens", text="Tokens ≈")
-        self.tabla.heading("estado", text="Estado", anchor="w")
+        for columna in ("#0", "contenido", "estado"):
+            self.tabla.heading(columna, anchor="w")
         self.tabla.column("#0", width=self._px(280), stretch=True)
         self.tabla.column("paginas", width=self._px(70), anchor="e", stretch=False)
         self.tabla.column("contenido", width=self._px(170), stretch=True)
@@ -191,45 +215,128 @@ class Aplicacion:
         pie = ttk.Frame(marco)
         pie.pack(side="bottom", fill="x", pady=(10, 0), before=self.tabla)
         # Los botones primero: el texto de estado ocupa solo lo que sobra.
-        self.boton_cancelar = ttk.Button(pie, text="Cancelar", command=self._cancelar, state="disabled")
+        self.boton_cancelar = self._traducible(
+            ttk.Button(pie, command=self._cancelar, state="disabled"), "boton.cancelar"
+        )
         self.boton_cancelar.pack(side="right")
-        self.boton_carpeta = ttk.Button(pie, text="Abrir carpeta", command=self._abrir_carpeta, state="disabled")
+        self.boton_carpeta = self._traducible(
+            ttk.Button(pie, command=self._abrir_carpeta, state="disabled"), "boton.abrir_carpeta"
+        )
         self.boton_carpeta.pack(side="right", padx=(0, 8))
-        self.boton_md = ttk.Button(pie, text="Abrir .md", command=self._abrir_md, state="disabled")
+        self.boton_md = self._traducible(ttk.Button(pie, command=self._abrir_md, state="disabled"), "boton.abrir_md")
         self.boton_md.pack(side="right", padx=(0, 8))
         self.progreso = ttk.Progressbar(pie, mode="determinate", length=self._px(160))
         self.progreso.pack(side="left")
-        self.estado = ttk.Label(pie, text="Arrastra PDFs para empezar.", style="Suave.TLabel")
+        self.estado = ttk.Label(pie, style="Suave.TLabel")
         self.estado.pack(side="left", padx=(10, 8), fill="x", expand=True)
+
+        self._aplicar_idioma()
 
     def _px(self, pixeles: float) -> int:
         return round(pixeles * self.escala)
 
-    def _dibujar_zona(self, _evento=None, activa: bool = False) -> None:
+    def _traducible(self, widget, clave: str):
+        """Le pone al widget el texto de `clave` y lo anota para cambiarlo junto con el idioma."""
+        widget.configure(text=t(clave))
+        self._traducibles.append((widget, clave))
+        return widget
+
+    def _dibujar_zona(self, _evento=None) -> None:
         z = self.zona
         z.delete("all")
         ancho, alto = z.winfo_width(), z.winfo_height()
-        z.configure(bg=COLOR_ZONA_ACTIVA if activa else COLOR_ZONA)
+        z.configure(bg=COLOR_ZONA_ACTIVA if self._zona_activa else COLOR_ZONA)
         z.create_rectangle(4, 4, ancho - 4, alto - 4, outline=COLOR_BORDE, dash=(6, 4), width=2)
-        principal = "Suelta aquí para convertir" if activa else "Arrastra aquí tus PDFs o carpetas"
+        principal = t("zona.soltar") if self._zona_activa else t("zona.arrastrar")
         z.create_text(ancho / 2, alto / 2 - self._px(12), text=principal, font=(FUENTE, 13, "bold"), fill="#1f2a37")
-        secundario = (
-            "o haz clic para elegirlos · el .md queda listo para Claude"
-            if TkinterDnD is not None
-            else "Haz clic para elegirlos (arrastrar no está disponible: falta tkinterdnd2)"
-        )
+        secundario = t("zona.clic") if TkinterDnD is not None else t("zona.sin_arrastre")
         z.create_text(ancho / 2, alto / 2 + self._px(14), text=secundario, font=(FUENTE, 10), fill=COLOR_TEXTO_SUAVE)
 
     def _resaltar_zona(self, activa: bool) -> None:
-        self._dibujar_zona(activa=activa)
+        self._zona_activa = activa
+        self._dibujar_zona()
 
     def _revisar_ocr(self) -> None:
-        config, avisos = self.conversor.config_ocr()
-        if config is not None:
-            texto = f"Tesseract listo ({config.idiomas})"
+        self.eventos.put(("ocr", None, self.conversor.config_ocr()))
+
+    # ------------------------------------------------------------------ #
+    # Idioma
+    # ------------------------------------------------------------------ #
+
+    def _al_elegir_idioma(self, _evento=None) -> None:
+        nombre = self.selector_idioma.get()
+        codigo = next(c for c, n in i18n.IDIOMAS.items() if n == nombre)
+        self.selector_idioma.selection_clear()
+        if codigo != i18n.idioma():
+            self.cambiar_idioma(codigo)
+
+    def cambiar_idioma(self, codigo: str) -> None:
+        i18n.establecer(codigo)
+        i18n.guardar_preferencia(codigo)
+        self.selector_idioma.set(i18n.IDIOMAS[codigo])
+        self._aplicar_idioma()
+
+    def _aplicar_idioma(self) -> None:
+        """Vuelve a escribir todos los textos de la ventana en el idioma actual."""
+        self.raiz.title(t("ventana.titulo_barra"))
+        for widget, clave in self._traducibles:
+            widget.configure(text=t(clave))
+        for columna, clave in COLUMNAS:
+            self.tabla.heading(columna, text=t(clave))
+        self._dibujar_zona()
+        self._pintar_ocr()
+        self._pintar_estado()
+        for fila in self.estado_fila:
+            self._pintar_fila(fila)
+
+    def _pintar_ocr(self) -> None:
+        if self._ocr is None:
+            self.etiqueta_ocr.configure(text=t("ocr.buscando"))
+            return
+        config, avisos = self._ocr
+        texto = t("ocr.listo", idiomas=config.idiomas) if config is not None else t("ocr.no_instalado")
+        if avisos:
+            texto += " · " + str(avisos[0])[:80] + "…"
+        self.etiqueta_ocr.configure(text=texto)
+
+    def _mostrar_estado(self, clave: str, **datos) -> None:
+        self._estado = (clave, datos)
+        self._pintar_estado()
+
+    def _pintar_estado(self) -> None:
+        clave, datos = self._estado
+        self.estado.configure(text=t(clave, **datos))
+
+    def _mostrar_pendientes(self) -> None:
+        if self.pendientes == 1:
+            self._mostrar_estado("estado.pendientes_uno")
         else:
-            texto = "Tesseract no instalado: los escaneos quedarán con un aviso"
-        self.eventos.put(("ocr", None, (texto, avisos)))
+            self._mostrar_estado("estado.pendientes_varios", n=self.pendientes)
+
+    def _cambiar_fila(self, fila: str, *estado) -> None:
+        self.estado_fila[fila] = estado
+        self._pintar_fila(fila)
+
+    def _pintar_fila(self, fila: str) -> None:
+        estado = self.estado_fila[fila]
+        if estado[0] == "fin":
+            self._pintar_resultado(fila, estado[1])
+        elif estado[0] == "pagina":
+            self.tabla.set(fila, "estado", t("fila.pagina", hechas=estado[1], total=estado[2]))
+        else:
+            self.tabla.set(fila, "estado", t(ESTADOS_SIMPLES[estado[0]]))
+
+    def _pintar_resultado(self, fila: str, resumen: Resumen) -> None:
+        if resumen.resultado is None:
+            self.tabla.item(fila, values=("–", "–", "–", f"✖ {resumen.error}"), tags=("error",))
+            return
+        res = resumen.resultado
+        if res.advertencias:
+            estado, etiqueta = "⚠ " + "; ".join(map(str, res.advertencias)), "aviso"
+        else:
+            estado, etiqueta = "✔ " + t("fila.listo"), "listo"
+        valores = (res.total_paginas, tipos_texto(res), f"{estimar_tokens(res.markdown):,}", estado)
+        self.tabla.item(fila, values=valores, tags=(etiqueta,))
 
     # ------------------------------------------------------------------ #
     # Acciones del usuario
@@ -243,18 +350,20 @@ class Aplicacion:
 
     def _elegir_pdfs(self) -> None:
         rutas = filedialog.askopenfilenames(
-            parent=self.raiz, title="Elegir PDFs", filetypes=[("PDF", "*.pdf"), ("Todos los archivos", "*.*")]
+            parent=self.raiz,
+            title=t("dialogo.elegir_pdfs"),
+            filetypes=[("PDF", "*.pdf"), (t("dialogo.todos_los_archivos"), "*.*")],
         )
         if rutas:
             self.encolar([Path(r) for r in rutas])
 
     def _elegir_carpeta(self) -> None:
-        carpeta = filedialog.askdirectory(parent=self.raiz, title="Elegir carpeta con PDFs")
+        carpeta = filedialog.askdirectory(parent=self.raiz, title=t("dialogo.elegir_carpeta"))
         if carpeta:
             self.encolar([Path(carpeta)])
 
     def _elegir_salida(self) -> None:
-        carpeta = filedialog.askdirectory(parent=self.raiz, title="Carpeta donde guardar los .md")
+        carpeta = filedialog.askdirectory(parent=self.raiz, title=t("dialogo.carpeta_salida"))
         if carpeta:
             self.carpeta_salida = Path(carpeta)
             self.etiqueta_salida.configure(text=str(self.carpeta_salida))
@@ -265,22 +374,23 @@ class Aplicacion:
         salida = None if self.guardar_junto.get() else self.carpeta_salida
         trabajos, problemas = buscar_trabajos(rutas, salida)
         if problemas:
-            messagebox.showwarning("Algunos archivos no se pueden convertir", "\n".join(problemas), parent=self.raiz)
+            messagebox.showwarning(t("dialogo.problemas"), "\n".join(map(str, problemas)), parent=self.raiz)
         if not trabajos:
             return
         for trabajo in trabajos:
-            fila = self.tabla.insert("", "end", text=trabajo.pdf.name, values=("", "", "", "En cola"))
+            fila = self.tabla.insert("", "end", text=trabajo.pdf.name, values=("", "", "", ""))
             self.filas[trabajo.pdf] = fila
             self.destinos[fila] = trabajo.destino
+            self._cambiar_fila(fila, "cola")
         self.pendientes += len(trabajos)
         self.conversor.lotes.put(Lote(trabajos, salida, self.usar_ocr.get()))
         self.boton_cancelar.configure(state="normal")
-        self._mostrar_estado(f"{self.pendientes} archivo(s) por convertir…")
+        self._mostrar_pendientes()
 
     def _cancelar(self) -> None:
         self.conversor.cancelar.set()
         self.boton_cancelar.configure(state="disabled")
-        self._mostrar_estado("Cancelando: se detendrá al terminar el archivo actual.")
+        self._mostrar_estado("estado.cancelando")
 
     def _seleccion(self) -> str | None:
         seleccion = self.tabla.selection()
@@ -304,9 +414,6 @@ class Aplicacion:
         self.boton_md.configure(state="normal" if listo else "disabled")
         self.boton_carpeta.configure(state="normal" if listo or self.ultimo_indice else "disabled")
 
-    def _mostrar_estado(self, texto: str) -> None:
-        self.estado.configure(text=texto)
-
     # ------------------------------------------------------------------ #
     # Eventos del hilo de conversión
     # ------------------------------------------------------------------ #
@@ -322,24 +429,22 @@ class Aplicacion:
     def _procesar(self, tipo: str, trabajo: Trabajo | None, dato) -> None:
         fila = self.filas.get(trabajo.pdf) if trabajo is not None else None
         if tipo == "ocr":
-            texto, avisos = dato
-            self.etiqueta_ocr.configure(text=texto)
-            if avisos:
-                self.etiqueta_ocr.configure(text=texto + " · " + avisos[0][:80] + "…")
+            self._ocr = dato
+            self._pintar_ocr()
         elif tipo == "inicio":
-            self.tabla.set(fila, "estado", "Convirtiendo…")
+            self._cambiar_fila(fila, "convirtiendo")
             self.tabla.see(fila)
             self.progreso.configure(value=0, maximum=1)
-            self._mostrar_estado(f"Convirtiendo {trabajo.pdf.name}…")
+            self._mostrar_estado("estado.convirtiendo", nombre=trabajo.pdf.name)
         elif tipo == "avance":
             hechas, total = dato
             self.progreso.configure(value=hechas, maximum=total)
-            self.tabla.set(fila, "estado", f"Página {hechas} de {total}")
+            self._cambiar_fila(fila, "pagina", hechas, total)
         elif tipo == "fin":
             self._mostrar_resultado(fila, dato)
             self.pendientes -= 1
         elif tipo == "cancelado":
-            self.tabla.set(fila, "estado", "Cancelado")
+            self._cambiar_fila(fila, "cancelado")
             self.pendientes -= 1
         elif tipo == "lote":
             if dato is not None:
@@ -349,22 +454,13 @@ class Aplicacion:
                 self.boton_cancelar.configure(state="disabled")
                 self.progreso.configure(value=0)
                 if dato is not None:
-                    self._mostrar_estado(f"Listo. Se creó {dato.name} en «{dato.parent.name}».")
+                    self._mostrar_estado("estado.listo_indice", indice=dato.name, carpeta=dato.parent.name)
                 else:
-                    self._mostrar_estado("Listo. Doble clic en un archivo para abrir su .md.")
+                    self._mostrar_estado("estado.listo")
             self._actualizar_botones()
 
     def _mostrar_resultado(self, fila: str, resumen: Resumen) -> None:
-        if resumen.resultado is None:
-            self.tabla.item(fila, values=("–", "–", "–", f"✖ {resumen.error}"), tags=("error",))
-            return
-        res = resumen.resultado
-        if res.advertencias:
-            estado, etiqueta = "⚠ " + "; ".join(res.advertencias), "aviso"
-        else:
-            estado, etiqueta = "✔ Listo", "listo"
-        valores = (res.total_paginas, tipos_texto(res), f"{estimar_tokens(res.markdown):,}", estado)
-        self.tabla.item(fila, values=valores, tags=(etiqueta,))
+        self._cambiar_fila(fila, "fin", resumen)
         if self._seleccion() is None:
             self.tabla.selection_set(fila)
         self._actualizar_botones()
@@ -387,11 +483,31 @@ def crear_raiz() -> tk.Tk:
     return TkinterDnD.Tk() if TkinterDnD is not None else tk.Tk()
 
 
+def separar_idioma(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Saca `--idioma XX` (o `--idioma=XX`) de los argumentos; el resto son archivos."""
+    idioma, resto = None, []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--idioma" and i + 1 < len(argv):
+            idioma = argv[i + 1]
+            i += 2
+            continue
+        if argv[i].startswith("--idioma="):
+            idioma = argv[i].split("=", 1)[1]
+        else:
+            resto.append(argv[i])
+        i += 1
+    return idioma, resto
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("--version", "-V"):
         print(f"planos2md {__version__}")
         return 0
+    idioma, argv = separar_idioma(argv)
+    # Forzar el idioma por argumento no lo guarda como preferencia; un código desconocido se ignora.
+    i18n.establecer(idioma if idioma in i18n.IDIOMAS else i18n.cargar_preferencia())
     raiz = crear_raiz()
     app = Aplicacion(raiz)
     if argv:  # desde "Enviar a": empezar con lo que eligió el usuario

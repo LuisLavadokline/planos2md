@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from planos2md import gui
+from planos2md import gui, i18n
 from planos2md.lote import NOMBRE_INDICE, buscar_trabajos, cerrar_lote, convertir_trabajo
 
 
@@ -82,3 +82,35 @@ def test_lote_informa_lo_que_no_es_pdf(tmp_path):
     trabajos, problemas = buscar_trabajos([tmp_path / "notas.txt", vacia, tmp_path / "no_existe.pdf"], None)
     assert trabajos == []
     assert len(problemas) == 3
+
+
+def test_cambiar_idioma_repinta_la_ventana_y_los_resultados(app, pdfs, tmp_path):
+    shutil.copy(pdfs["plano"], tmp_path)
+    shutil.copy(pdfs["mixto"], tmp_path)
+    app.usar_ocr.set(False)
+    app.encolar([tmp_path])
+    _esperar(app)
+    assert _estados(app)["mixto.pdf"] == "⚠ Sin texto (requiere OCR): p. 6"
+
+    app.cambiar_idioma("en")
+    assert app.raiz.title() == "planos2md — PDF to Markdown"
+    assert app.tabla.heading("estado", "text") == "Status"
+    assert app.boton_md.cget("text") == "Open .md"
+    assert app.estado.cget("text") == f"Done. {NOMBRE_INDICE} was created in “{tmp_path.name}”."
+    assert _estados(app) == {"mixto.pdf": "⚠ No text (OCR required): p. 6", "plano.pdf": "✔ Done"}
+    fila = app.filas[tmp_path / "mixto.pdf"]
+    assert app.tabla.set(fila, "contenido") == "4 text, 1 drawing, 1 scanned"
+    assert app.selector_idioma.get() == "English"
+    assert i18n.cargar_preferencia() == "en"  # se recuerda para la próxima vez
+    # El .md no cambia de idioma.
+    assert "## Página 6 · Escaneada" in (tmp_path / "mixto.md").read_text(encoding="utf-8")
+
+    app.cambiar_idioma("es")
+    assert app.tabla.heading("estado", "text") == "Estado"
+    assert _estados(app)["plano.pdf"] == "✔ Listo"
+
+
+def test_argumento_idioma():
+    assert gui.separar_idioma(["--idioma", "es", "a.pdf"]) == ("es", ["a.pdf"])
+    assert gui.separar_idioma(["a.pdf", "--idioma=en"]) == ("en", ["a.pdf"])
+    assert gui.separar_idioma(["a.pdf", "b.pdf"]) == (None, ["a.pdf", "b.pdf"])
