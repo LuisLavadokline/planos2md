@@ -1,7 +1,7 @@
 import pytest
 
 from planos2md.cli import main
-from planos2md.lote import NOMBRE_INDICE
+from planos2md.lote import nombre_indice
 from planos2md.conversor import convertir_pdf, parsear_paginas
 from planos2md.modelo import ErrorConversion, TipoPagina
 from tests import muestras
@@ -77,7 +77,7 @@ def test_cli_convierte_carpeta_y_crea_indice(pdfs, tmp_path):
     assert main([str(carpeta), "-o", str(salida)]) == 0
     convertidos = sorted(p.name for p in (salida / carpeta.name).glob("*.md"))
     assert convertidos == ["escaneado.md", "juego_planos.md", "memoria.md", "mixto.md", "plano.md", "plano_shx.md"]
-    indice = (salida / NOMBRE_INDICE).read_text(encoding="utf-8")
+    indice = (salida / nombre_indice("es")).read_text(encoding="utf-8")
     assert f"[plano.pdf]({carpeta.name}/plano.md)" in indice
     assert "E-201 — Planta de cimentación" in indice
 

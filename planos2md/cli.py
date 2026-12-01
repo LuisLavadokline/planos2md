@@ -1,7 +1,8 @@
 """Interfaz de línea de comandos: planos2md ARCHIVO_O_CARPETA [...]
 
 En inglés o español: `--idioma`, la variable PLANOS2MD_LANG o el idioma elegido en la ventana
-(ver `i18n.elegir_idioma`). El `.md` generado no depende de este idioma.
+(ver `i18n.elegir_idioma`). El `.md` generado tiene su propio idioma: `--idioma-md`, la variable
+PLANOS2MD_MD_LANG o el elegido en la ventana (ver `i18n.elegir_idioma_md`).
 """
 
 import argparse
@@ -35,6 +36,7 @@ def _argumentos(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dpi", type=int, default=ocr.DPI_POR_DEFECTO, help=t("cli.ayuda_dpi", defecto=ocr.DPI_POR_DEFECTO))
     parser.add_argument("--solo-nuevos", action="store_true", help=t("cli.ayuda_solo_nuevos"))
     i18n.agregar_opcion_idioma(parser)
+    i18n.agregar_opcion_idioma_md(parser)
     parser.add_argument("--version", action="version", version=f"planos2md {__version__}", help=t("argparse.version"))
     return parser.parse_args(argv)
 
@@ -43,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     i18n.preparar_consola(argv)
     args = _argumentos(argv)
+    # Como `--idioma`, ni `--idioma-md` ni la variable se guardan como preferencia.
+    idioma_md = i18n.elegir_idioma_md(args.idioma_md)
     consola = Console()
     trabajos, problemas = buscar_trabajos(args.entradas, args.salida)
     config_ocr, avisos_ocr = (None, []) if args.sin_ocr else ocr.preparar(args.ocr, args.dpi)
@@ -52,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         consola.print(f"[red]{t('cli.sin_pdfs')}[/]")
         return 2
     if args.solo_nuevos:
-        al_dia = [trabajo for trabajo in trabajos if esta_al_dia(trabajo)]
+        al_dia = [trabajo for trabajo in trabajos if esta_al_dia(trabajo, idioma_md)]
         for trabajo in al_dia:
             consola.print(f"[dim]{escape(t('cli.sin_cambios', ruta=trabajo.destino))}[/]")
         trabajos = [trabajo for trabajo in trabajos if trabajo not in al_dia]
@@ -67,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         for trabajo in trabajos:
             tarea = progreso.add_task(escape(trabajo.pdf.name), total=None)
             resumen = convertir_trabajo(
-                trabajo, modo=args.modo, paginas=args.paginas, config_ocr=config_ocr,
+                trabajo, modo=args.modo, paginas=args.paginas, config_ocr=config_ocr, idioma=idioma_md,
                 al_avanzar=lambda hechas, total, tarea=tarea: progreso.update(tarea, completed=hechas, total=total),
             )
             progreso.remove_task(tarea)
@@ -96,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     consola.print(f"[dim]{t('cli.nota_tokens')}[/]")
 
     exitosos = [r for r in resumenes if r.resultado is not None]
-    indice = cerrar_lote(resumenes, args.salida)
+    indice = cerrar_lote(resumenes, args.salida, idioma_md)
     if indice is not None:
         consola.print(f"{t('cli.indice')} [bold]{escape(str(indice))}[/]")
     for r in exitosos:

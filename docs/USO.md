@@ -27,17 +27,18 @@ Cada `.md` queda **junto a su PDF**, con el mismo nombre: `estructuras.pdf` → 
 
 | Parte | Para qué sirve |
 |---|---|
-| **Idioma** (arriba a la derecha) | *English* (por defecto) o *Español*. Cambia toda la ventana al instante, también los resultados ya convertidos, y se recuerda para la próxima vez. El `.md` generado sigue en español. |
+| **Idioma** (arriba a la derecha) | *English* (por defecto) o *Español*. Cambia toda la ventana al instante, también los resultados ya convertidos, y se recuerda para la próxima vez. No cambia el idioma del `.md`. |
 | **Zona punteada** | Arrastra aquí PDFs o carpetas (las subcarpetas también se recorren). También puedes hacer clic en ella, o usar **Elegir PDFs…** y **Elegir carpeta…**. |
 | **Guardar el .md** | *Junto a cada PDF* (por defecto) o *en otra carpeta*. |
 | **Leer escaneos y planos SHX con OCR** | Activado por defecto. Desactívalo para ir más rápido si sabes que no hay escaneos. Al lado se ve si Tesseract está listo. |
+| **Idioma del .md** | *English* (por defecto) o *Español*: el idioma de los encabezados y avisos que se escriben dentro del `.md` (los textos del plano quedan tal como están en el PDF). Va aparte del idioma de la ventana, se aplica a los PDFs que agregues después y se recuerda para la próxima vez. |
 | **Tabla** | Un renglón por PDF: páginas, contenido (texto, plano, escaneada), tokens estimados y estado. |
 | **Estado** | `En cola` → `Página 12 de 41` → **✔ Listo**, **⚠ aviso** (p. ej. «Texto por OCR, verificar cifras») o **✖ error** con la causa. |
 | **Abrir .md / Abrir carpeta** | Abren el archivo o la carpeta del renglón elegido. **Doble clic** en un renglón también abre su `.md`. |
 | **Cancelar** | Detiene el lote al terminar el archivo en curso. |
 
 - Puedes soltar más archivos mientras convierte: se agregan a la cola.
-- Si conviertes varios PDFs a la vez, se crea además un **`INDICE.md`** en la carpeta común, con un renglón por documento.
+- Si conviertes varios PDFs a la vez, se crea además un **`INDEX.md`** (o `INDICE.md` si el `.md` está en español) en la carpeta común, con un renglón por documento.
 
 ## 3. La consola
 
@@ -57,11 +58,12 @@ En la carpeta del proyecto:
 | `-o CARPETA` | Guarda los `.md` en esa carpeta (por defecto, junto a cada PDF). |
 | `--paginas 1-3,7` | Solo esas páginas. Útil para juegos grandes. |
 | `--modo documento` / `--modo plano` | Fuerza el tratamiento si la detección automática se equivoca (por defecto, `auto`). |
-| `--solo-nuevos` | Salta los PDFs cuyo `.md` ya existe y es más reciente que el PDF. |
+| `--solo-nuevos` | Salta los PDFs cuyo `.md` ya existe, es más reciente que el PDF y está en el idioma pedido. |
 | `--ocr spa+eng+por` | Idiomas del OCR (deben estar en `ocr\tessdata`). |
 | `--sin-ocr` | No aplica OCR: más rápido; las páginas sin texto quedan con un aviso. |
 | `--dpi 400` | Más resolución para el OCR, si hay textos muy chicos (por defecto, 300). |
 | `--idioma en` / `--idioma es` | Idioma de los mensajes (ver abajo). |
+| `--idioma-md en` / `--idioma-md es` | Idioma del `.md` generado (ver abajo). |
 | `--version` | Muestra la versión. |
 
 Al terminar muestra una tabla con páginas, contenido, tokens del texto bruto frente a los del Markdown, y avisos. El código de salida es 0 si todo salió bien y 1 si hubo errores.
@@ -73,7 +75,16 @@ Al terminar muestra una tabla con páginas, contenido, tokens del texto bruto fr
 3. El idioma elegido en la ventana.
 4. Si no hay nada de lo anterior, inglés.
 
-Los nombres de las opciones (`--salida`, `--solo-nuevos`…) son los mismos en los dos idiomas, y el `.md` generado sigue en español. Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
+Los nombres de las opciones (`--salida`, `--solo-nuevos`…) son los mismos en los dos idiomas. Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
+
+**Idioma del `.md`.** Va aparte del de los mensajes, porque el `.md` lo lee Claude. Se decide en este orden:
+
+1. `--idioma-md es` (o `en`) en el comando.
+2. La variable de entorno `PLANOS2MD_MD_LANG`.
+3. El idioma del `.md` elegido en la ventana.
+4. Si no hay nada de lo anterior, inglés.
+
+Solo cambian los encabezados, la cabecera YAML, los avisos y el índice; los textos del plano quedan tal como están en el PDF. Con `--solo-nuevos`, un `.md` que está en otro idioma se vuelve a convertir.
 
 ## 4. Con Claude Code
 
@@ -94,6 +105,16 @@ Claude usa dos piezas que vienen en el proyecto:
 Cuánto se ahorra, en un juego real de 41 láminas: leer el PDF directamente costaría el texto más una imagen por página, y en hojas ARCH E esas imágenes no dejan leer las cotas. Con planos2md, Claude lee solo el tramo del `.md` de la lámina que necesita, unos pocos miles de tokens, y un recorte nítido de ~1.500 tokens si hace falta ver el dibujo.
 
 ## Cómo leer el `.md` generado
+
+El ejemplo está en español (`--idioma-md es`). En inglés, que es el valor por defecto, la estructura es la misma y cambian los nombres:
+
+| Español | Inglés |
+|---|---|
+| `fuente`, `paginas`, `tipos`, `planos`, `advertencias`, `generado` | `source`, `pages`, `types`, `drawings`, `warnings`, `generated` |
+| `## Página 9 · Plano` | `## Page 9 · Drawing` |
+| `## Común a todas las láminas` | `## Common to all sheets` |
+| Cajetín · Títulos de vistas · Notas y textos · Tablas · Etiquetas · Cotas y valores | Title block · View titles · Notes and texts · Tables · Labels · Dimensions and values |
+| `INDICE.md` | `INDEX.md` |
 
 ```markdown
 ---

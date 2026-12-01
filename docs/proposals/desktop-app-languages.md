@@ -1,7 +1,7 @@
 # Propuesta: aplicación de escritorio en inglés y español
 
-> Estado: **fases 1 y 2 implementadas** (decisiones en §8, notas en §10 y §11). Fase 1: la ventana (`planos2md-gui`).
-> Fase 2: la consola (`planos2md`, `planos2md-recorte`). El `.md` generado, la documentación y los scripts de instalación quedan para fases siguientes.
+> Estado: **fases 1, 2 y 3 implementadas** (decisiones en §8, notas en §10, §11 y §12). Fase 1: la ventana (`planos2md-gui`).
+> Fase 2: la consola (`planos2md`, `planos2md-recorte`). Fase 3: el idioma del `.md` generado. La documentación y los scripts de instalación quedan para la fase 4.
 
 ## 1. ¿Es posible?
 
@@ -225,3 +225,27 @@ Fase 1 completa (catálogos, ventana, mensajes del motor, pruebas y documentaci�
 - La skill `planos2md` dice ahora que la salida puede decir `Unchanged:` o `Sin cambios:`.
 - Pruebas nuevas en `tests/test_i18n.py` (orden de elección, ayuda en los dos idiomas, consola con la variable)
   y `tests/test_recorte.py` (recortes en inglés por defecto).
+
+## 12. Notas de la implementación (fase 3: idioma del `.md`)
+
+- **Opción aparte** del idioma de la interfaz, como se recomendó en §7: el `.md` lo lee Claude, no la persona.
+  Orden (`i18n.elegir_idioma_md`): `--idioma-md` → variable `PLANOS2MD_MD_LANG` → preferencia de la ventana
+  (clave `idioma_md` en `config.json`) → **inglés**.
+- **Ventana:** lista *Idioma del .md* en las opciones. Se aplica a los PDFs que se agregan después (cada lote guarda
+  su idioma al encolarse) y se recuerda aparte del idioma de la ventana.
+- **Qué se traduce:** cabecera YAML (claves y tipos de página: `source`, `types: {text: 4, drawing: 1}`, `drawings`,
+  `warnings`…), títulos de página (`## Page 9 · Drawing`), secciones del plano (Title block, View titles, Notes and texts,
+  Tables, Labels, Dimensions and values), la tabla de campos del cajetín (`| Field | Value |`), avisos
+  (`> **Warning:** …`), "Sheet size", "blank page", "Common to all sheets" y el índice, que en inglés se llama `INDEX.md`.
+  Las claves del catálogo llevan prefijo `md.` y se piden con `traducir(clave, idioma)`: el motor recibe el idioma
+  como argumento (`convertir_pdf(..., idioma=)`), así la ventana puede convertir en un idioma y mostrarse en otro.
+- **No se traduce** el texto que viene del PDF (notas, campos del cajetín, etiquetas), ni las palabras clave que
+  reconocen los cajetines en `ruta_plano.py`.
+- **`--solo-nuevos`** vuelve a convertir un `.md` que está en otro idioma (`lote.idioma_de_md` mira la primera clave
+  de la cabecera: `source:` o `fuente:`). Un `.md` que no es de planos2md no se toca por esto.
+- **Consecuencia del inglés por defecto:** los `.md` que ya existen en español siguen sirviendo, pero la primera vez
+  que se convierta con `--solo-nuevos` en inglés se regeneran. La skill `planos2md` y el agente `lector-planos`
+  ahora reconocen los dos idiomas (`^## (Page|Página) N`, `drawings:`/`planos:`, `INDEX.md`/`INDICE.md`).
+- Pruebas nuevas en `tests/test_i18n.py` (`.md` en inglés, sección común, orden de elección, `INDEX.md`,
+  `--solo-nuevos` con otro idioma) y `tests/test_gui.py` (idioma del `.md` aparte del de la ventana).
+  `tests/conftest.py` fija el `.md` en español para las pruebas que ya existían.

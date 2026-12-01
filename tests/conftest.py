@@ -11,11 +11,18 @@ def pdfs(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def idioma_es(tmp_path_factory, monkeypatch):
-    """Las pruebas comparan textos en español y nunca tocan la preferencia real del usuario."""
+    """Las pruebas comparan textos en español y nunca tocan la preferencia real del usuario.
+
+    También el `.md` sale en español (la variable cubre también la consola, que la lee al arrancar).
+    Las pruebas del idioma por defecto quitan la variable.
+    """
     config = tmp_path_factory.mktemp("config") / "config.json"
     monkeypatch.setattr(i18n, "archivo_config", lambda: config)
     monkeypatch.delenv(i18n.VARIABLE_ENTORNO, raising=False)
-    anterior = i18n.idioma()
+    monkeypatch.setenv(i18n.VARIABLE_ENTORNO_MD, "es")
+    anterior, anterior_md = i18n.idioma(), i18n.idioma_md()
     i18n.establecer("es")
+    i18n.establecer_md("es")
     yield
     i18n.establecer(anterior)
+    i18n.establecer_md(anterior_md)

@@ -30,8 +30,9 @@ def test_todas_las_claves_usadas_en_el_codigo_existen():
         if archivo.parent.name == "locales":
             continue
         fuente = archivo.read_text(encoding="utf-8")
-        usadas |= set(re.findall(r"""["']((?:fila|tabla|tipo|aviso|error|estado|boton|opcion|zona|ventana|dialogo|ocr|problema|cli|recorte|argparse)\.[a-z_]+)["']""", fuente))
+        usadas |= set(re.findall(r"""["']((?:fila|tabla|tipo|aviso|error|estado|boton|opcion|zona|ventana|dialogo|ocr|problema|cli|recorte|argparse|md)\.[a-z_]+)["']""", fuente))
     usadas |= {f"tipo.{tipo.value}" for tipo in TipoPagina}
+    usadas |= {f"md.yaml_tipo_{tipo.value}" for tipo in TipoPagina}
     faltan = usadas - set(i18n.catalogo("en"))
     assert not faltan
     assert len(usadas) > 100  # la búsqueda encontró las claves
@@ -90,8 +91,8 @@ def test_errores_del_motor_en_el_idioma_de_la_interfaz(tmp_path):
     assert "dañado" in str(resumen.error)  # el mismo resultado, ya traducido
 
 
-def test_el_md_sigue_en_espanol_con_la_interfaz_en_ingles(pdfs):
-    i18n.establecer("en")
+def test_el_md_no_sigue_el_idioma_de_la_interfaz(pdfs):
+    i18n.establecer("en")  # interfaz en inglés, .md en español (fijado en conftest)
     resultado = convertir_pdf(pdfs["mixto"])
     assert [str(a) for a in resultado.advertencias] == ["No text (OCR required): p. 6"]
     assert "## Página 6 · Escaneada" in resultado.markdown
@@ -166,3 +167,81 @@ def test_idioma_no_valido_en_la_consola():
     with pytest.raises(SystemExit) as salida:
         cli.main(["a.pdf", "--idioma", "fr"])
     assert salida.value.code == 2
+
+
+# ---------------------------------------------------------------------- #
+# Idioma del .md generado
+# ---------------------------------------------------------------------- #
+
+
+def test_md_en_ingles(pdfs):
+    resultado = convertir_pdf(pdfs["mixto"], idioma="en")
+    md = resultado.markdown
+    assert resultado.idioma == "en"
+    assert md.startswith('---\nsource: "mixto.pdf"\npages: 6\ntypes: {text: 4, drawing: 1, scanned: 1}\ndrawings:\n')
+    assert 'warnings:\n  - "No text (OCR required): p. 6"' in md
+    assert "generated: " in md and " with planos2md " in md
+    assert "## Page 5 · Drawing · E-201" in md and "Sheet size: A1" in md
+    assert "### Title block\n\n| Field | Value |" in md
+    assert "## Page 6 · Scanned\n\n> **Warning:** Scanned page (image) with no text layer. OCR required." in md
+    for espanol in ("## Página", "Cajetín", "Formato de hoja", "**Aviso", "advertencias:"):  # "Página 1 de 4" es texto del PDF
+        assert espanol not in md, espanol
+
+
+def test_md_en_ingles_deja_lo_comun_una_sola_vez(pdfs):
+    md = convertir_pdf(pdfs["juego"], idioma="en").markdown
+    comun = md.split("## Page 1")[0]
+    assert "## Common to all sheets" in comun and "| PROYECTO | Puente Río Claro |" in comun
+    assert md.count("| PROYECTO |") == 1  # el texto del plano no se traduce: es del PDF
+
+
+def test_el_md_usa_el_idioma_md_por_defecto(pdfs):
+    i18n.establecer_md("en")
+    assert "## Page 6 · Scanned" in convertir_pdf(pdfs["mixto"]).markdown
+    i18n.establecer_md("es")
+    assert "## Página 6 · Escaneada" in convertir_pdf(pdfs["mixto"]).markdown
+
+
+def test_orden_para_elegir_el_idioma_del_md(monkeypatch):
+    monkeypatch.delenv(i18n.VARIABLE_ENTORNO_MD)
+    i18n.guardar_preferencia("es")  # la interfaz en español no cambia el .md
+    assert i18n.elegir_idioma_md() == "en"
+    i18n.guardar_preferencia("es", i18n.CLAVE_IDIOMA_MD)
+    assert i18n.elegir_idioma_md() == "es"
+    assert i18n.cargar_preferencia() == "es"  # cada preferencia en su clave
+    monkeypatch.setenv(i18n.VARIABLE_ENTORNO_MD, "EN")
+    assert i18n.elegir_idioma_md() == "en"
+    assert i18n.elegir_idioma_md("es") == "es"
+
+
+def test_consola_escribe_el_md_en_ingles_por_defecto(pdfs, tmp_path, monkeypatch, capsys):
+    from planos2md import cli
+    from planos2md.lote import idioma_de_md
+
+    monkeypatch.delenv(i18n.VARIABLE_ENTORNO_MD)
+    salida = tmp_path / "md"
+    entradas = [str(pdfs["memoria"]), str(pdfs["mixto"])]
+    assert cli.main([*entradas, "--sin-ocr", "-o", str(salida)]) == 0
+    assert idioma_de_md(salida / "mixto.md") == "en"
+    indice = (salida / "INDEX.md").read_text(encoding="utf-8")
+    assert indice.startswith("# Index of converted documents\n\n| Document | Pages |")
+    assert "| 4 text, 1 drawing, 1 scanned |" in indice and "No text (OCR required): p. 6" in indice
+    assert not (salida / "INDICE.md").exists()
+
+    # --solo-nuevos vuelve a convertir si el .md está en otro idioma.
+    capsys.readouterr()
+    assert cli.main([*entradas, "--sin-ocr", "-o", str(salida), "--solo-nuevos", "--idioma-md", "es"]) == 0
+    assert "Unchanged" not in capsys.readouterr().out
+    assert idioma_de_md(salida / "mixto.md") == "es"
+    assert (salida / "INDICE.md").exists()
+    assert cli.main([*entradas, "--sin-ocr", "-o", str(salida), "--solo-nuevos", "--idioma-md", "es"]) == 0
+    assert capsys.readouterr().out.count("Unchanged:") == 2
+
+
+def test_idioma_de_md_desconocido(tmp_path):
+    from planos2md.lote import idioma_de_md
+
+    ajeno = tmp_path / "notas.md"
+    ajeno.write_text("# Mis notas\n", encoding="utf-8")
+    assert idioma_de_md(ajeno) is None  # un .md que no es de planos2md no se reconvierte por idioma
+    assert idioma_de_md(tmp_path / "no_existe.md") is None

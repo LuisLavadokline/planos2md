@@ -67,6 +67,7 @@ class ResultadoDocumento:
     markdown: str
     caracteres_brutos: int  # texto extraído sin procesar, como referencia
     advertencias: list[Mensaje] = field(default_factory=list)
+    idioma: str = "en"  # idioma en que se escribió el .md
 
     def conteo_tipos(self) -> dict[TipoPagina, int]:
         conteo: dict[TipoPagina, int] = {}

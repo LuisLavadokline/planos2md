@@ -11,7 +11,7 @@ Antes de empezar, lee `.claude/skills/planos2md/SKILL.md` (en la carpeta del pro
 Al terminar, responde así:
 
 1. **Respuesta** directa a la pregunta, con cada dato citado como `LÁMINA, p. N` (p. ej. `S202, p. 9`).
-2. **Verificación**: qué datos comprobaste con un recorte, y cuáles salen de páginas con OCR o con el aviso «verificar cifras».
+2. **Verificación**: qué datos comprobaste con un recorte, y cuáles salen de páginas con OCR o con el aviso «verify figures» / «verificar cifras».
 3. **Dudas**: lo que no pudiste confirmar y qué haría falta para confirmarlo.
 
-Sé breve: quien te consultó necesita la conclusión, no el contenido de los archivos. No modifiques ni borres archivos del usuario; solo se permiten los `.md`, `INDICE.md` y recortes que generan las herramientas.
+Sé breve: quien te consultó necesita la conclusión, no el contenido de los archivos. No modifiques ni borres archivos del usuario; solo se permiten los `.md`, `INDEX.md`/`INDICE.md` y recortes que generan las herramientas.

@@ -7,6 +7,7 @@ ventana nunca se congela.
 Inglés o español: la lista de arriba a la derecha cambia el idioma al instante. Cada
 texto se guarda por su clave (y cada fila por su estado o su `Resumen`) para volver
 a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` (o PLANOS2MD_LANG=es) fuerza un idioma.
+El idioma del `.md` se elige aparte, en las opciones (o con PLANOS2MD_MD_LANG).
 """
 
 import os
@@ -50,6 +51,7 @@ class Lote:
     trabajos: list[Trabajo]
     salida: Path | None
     usar_ocr: bool
+    idioma_md: str
     resumenes: list[Resumen] = field(default_factory=list)
 
 
@@ -80,11 +82,12 @@ class Conversor(threading.Thread):
                 resumen = convertir_trabajo(
                     trabajo,
                     config_ocr=config,
+                    idioma=lote.idioma_md,
                     al_avanzar=lambda hechas, total, t=trabajo: self.eventos.put(("avance", t, (hechas, total))),
                 )
                 lote.resumenes.append(resumen)
                 self.eventos.put(("fin", trabajo, resumen))
-            indice = cerrar_lote(lote.resumenes, lote.salida) if lote.resumenes else None
+            indice = cerrar_lote(lote.resumenes, lote.salida, lote.idioma_md) if lote.resumenes else None
             self.cancelar.clear()
             self.eventos.put(("lote", None, indice))
 
@@ -191,6 +194,14 @@ class Aplicacion:
         )
         self.etiqueta_ocr = ttk.Label(opciones, style="Suave.TLabel")
         self.etiqueta_ocr.grid(row=1, column=3, sticky="w", padx=(8, 0), pady=(6, 0))
+        # El idioma del .md va aparte del de la ventana: el .md lo lee Claude.
+        self._traducible(ttk.Label(opciones), "opcion.idioma_md").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.selector_idioma_md = ttk.Combobox(
+            opciones, values=list(i18n.IDIOMAS.values()), state="readonly", width=10
+        )
+        self.selector_idioma_md.set(i18n.IDIOMAS[i18n.idioma_md()])
+        self.selector_idioma_md.bind("<<ComboboxSelected>>", self._al_elegir_idioma_md)
+        self.selector_idioma_md.grid(row=2, column=1, columnspan=2, sticky="w", padx=(8, 0), pady=(6, 0))
 
         # Resultados.
         columnas = ("paginas", "contenido", "tokens", "estado")
@@ -269,6 +280,17 @@ class Aplicacion:
         self.selector_idioma.selection_clear()
         if codigo != i18n.idioma():
             self.cambiar_idioma(codigo)
+
+    def _al_elegir_idioma_md(self, _evento=None) -> None:
+        nombre = self.selector_idioma_md.get()
+        self.selector_idioma_md.selection_clear()
+        self.cambiar_idioma_md(next(c for c, n in i18n.IDIOMAS.items() if n == nombre))
+
+    def cambiar_idioma_md(self, codigo: str) -> None:
+        """El idioma de los próximos .md; los que ya están en cola o convertidos no cambian."""
+        i18n.establecer_md(codigo)
+        i18n.guardar_preferencia(codigo, i18n.CLAVE_IDIOMA_MD)
+        self.selector_idioma_md.set(i18n.IDIOMAS[codigo])
 
     def cambiar_idioma(self, codigo: str) -> None:
         i18n.establecer(codigo)
@@ -383,7 +405,7 @@ class Aplicacion:
             self.destinos[fila] = trabajo.destino
             self._cambiar_fila(fila, "cola")
         self.pendientes += len(trabajos)
-        self.conversor.lotes.put(Lote(trabajos, salida, self.usar_ocr.get()))
+        self.conversor.lotes.put(Lote(trabajos, salida, self.usar_ocr.get(), i18n.idioma_md()))
         self.boton_cancelar.configure(state="normal")
         self._mostrar_pendientes()
 
@@ -491,6 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     idioma, argv = i18n.separar_idioma(argv)  # el resto son archivos (desde "Enviar a")
     # `--idioma` y PLANOS2MD_LANG no se guardan como preferencia; un código desconocido se ignora.
     i18n.establecer(i18n.elegir_idioma(idioma))
+    i18n.establecer_md(i18n.elegir_idioma_md())
     raiz = crear_raiz()
     app = Aplicacion(raiz)
     if argv:  # desde "Enviar a": empezar con lo que eligió el usuario

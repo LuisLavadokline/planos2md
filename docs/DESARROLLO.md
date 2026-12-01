@@ -22,7 +22,7 @@ PDF ─► conversor.convertir_pdf
 | Módulo | Responsabilidad |
 |---|---|
 | `modelo.py` | Tipos compartidos: `TipoPagina`, `MetricasPagina`, `ResultadoPagina`, `ResultadoDocumento`, `ErrorConversion` (mensajes para el usuario final). |
-| `i18n.py` | Idiomas de la interfaz (inglés por defecto, español): `t("clave")`, `Mensaje` (avisos y errores que se traducen al mostrarlos) y el idioma guardado en `%APPDATA%\planos2md\config.json`. |
+| `i18n.py` | Idiomas de la interfaz (inglés por defecto, español): `t("clave")`, `Mensaje` (avisos y errores que se traducen al mostrarlos) y el idioma guardado en `%APPDATA%\planos2md\config.json`. También el idioma del `.md` (`idioma_md()`, `elegir_idioma_md`), que va aparte. |
 | `locales/` | Catálogos de textos: `en.py` y `es.py`, con las mismas claves. |
 | `clasificador.py` | Mide cada página (caracteres, trazos, cobertura de imágenes, formato de hoja) y decide su tipo. |
 | `ruta_texto.py` | Páginas de documento: MarkItDown, de a una página para conservar el número de página. |
@@ -104,7 +104,7 @@ Después borra la línea de `planos2md` si aparece y vuelve a poner el comentari
 
 **Reconocer más etiquetas de cajetín.** Agrega la palabra clave (en mayúsculas y sin tildes) a `_CLAVES_CAJETIN` en `ruta_plano.py`. Si puede ir en medio de la etiqueta («HKS PROJECT NUMBER»), agrégala también a `_RE_CLAVE_INTERNA`.
 
-**Agregar o cambiar un texto de la ventana.** Agrega la clave en `planos2md/locales/en.py` y en `es.py`, con los mismos `{marcadores}`, y úsala con `t("clave", dato=valor)`. En la consola, la ayuda se arma con `i18n.crear_parser()` después de `i18n.preparar_consola(argv)`, para que salga en el idioma elegido; los textos de ayuda no pueden llevar `%` (argparse lo interpreta). Los avisos y errores del motor se crean como `Mensaje("clave", dato=valor)`: se traducen recién al mostrarlos, y en el `.md` se escriben con `mensaje.texto(IDIOMA_MARKDOWN)`. `tests/test_i18n.py` revisa que las dos listas tengan las mismas claves y que todas las claves usadas en el código existan.
+**Agregar o cambiar un texto de la ventana.** Agrega la clave en `planos2md/locales/en.py` y en `es.py`, con los mismos `{marcadores}`, y úsala con `t("clave", dato=valor)`. En la consola, la ayuda se arma con `i18n.crear_parser()` después de `i18n.preparar_consola(argv)`, para que salga en el idioma elegido; los textos de ayuda no pueden llevar `%` (argparse lo interpreta). Los avisos y errores del motor se crean como `Mensaje("clave", dato=valor)`: se traducen recién al mostrarlos, y en el `.md` se escriben con `mensaje.texto(idioma)`. Los textos que van dentro del `.md` llevan prefijo `md.` y se piden con `traducir("md.clave", idioma, datos)`, con el `idioma` que recibe `convertir_pdf` (nunca con `t()`, que usa el idioma de la interfaz). `tests/test_i18n.py` revisa que las dos listas tengan las mismas claves y que todas las claves usadas en el código existan.
 
 **Cambiar la skill.** Edita `.claude/skills/planos2md/SKILL.md`. Usa rutas relativas al proyecto (`./.venv/Scripts/…`): el instalador las cambia a absolutas solo para la copia global (`-SkillGlobal`).
 

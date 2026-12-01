@@ -6,6 +6,9 @@ Se piden con `t("clave", dato=valor)`; si un texto falta en un idioma, se usa el
 Los avisos y errores del motor se guardan como `Mensaje` (clave + datos) y se traducen
 recién al mostrarlos: así, al cambiar de idioma con la ventana abierta, también cambian
 los resultados que ya estaban en pantalla.
+
+El `.md` generado tiene su propio idioma (`idioma_md()`), aparte del de la interfaz: el `.md`
+lo lee Claude, no la persona, y alguien puede querer la ventana en español y el `.md` en inglés.
 """
 
 import argparse
@@ -18,9 +21,11 @@ from planos2md.locales import en, es
 IDIOMAS = {"en": "English", "es": "Español"}
 POR_DEFECTO = "en"
 VARIABLE_ENTORNO = "PLANOS2MD_LANG"  # p. ej. PLANOS2MD_LANG=es (también acepta "es_ES", "es-MX")
+VARIABLE_ENTORNO_MD = "PLANOS2MD_MD_LANG"  # idioma del .md generado
 _CATALOGOS: dict[str, dict[str, str]] = {"en": en.TEXTOS, "es": es.TEXTOS}
 
 _actual = POR_DEFECTO
+_actual_md = POR_DEFECTO
 
 
 def idioma() -> str:
@@ -32,6 +37,18 @@ def establecer(codigo: str) -> None:
     if codigo not in IDIOMAS:
         raise ValueError(f"Idioma no disponible: {codigo!r}. Opciones: {', '.join(IDIOMAS)}")
     _actual = codigo
+
+
+def idioma_md() -> str:
+    """El idioma en que se escribe el `.md` cuando quien convierte no pide otro."""
+    return _actual_md
+
+
+def establecer_md(codigo: str) -> None:
+    global _actual_md
+    if codigo not in IDIOMAS:
+        raise ValueError(f"Idioma no disponible: {codigo!r}. Opciones: {', '.join(IDIOMAS)}")
+    _actual_md = codigo
 
 
 def catalogo(codigo: str) -> dict[str, str]:
@@ -113,6 +130,18 @@ def elegir_idioma(argumento: str | None = None) -> str:
     return normalizar(argumento) or normalizar(os.environ.get(VARIABLE_ENTORNO)) or cargar_preferencia()
 
 
+def elegir_idioma_md(argumento: str | None = None) -> str:
+    """El idioma del `.md`: `--idioma-md`, luego `PLANOS2MD_MD_LANG`, luego el guardado y, si no, inglés.
+
+    No depende del idioma de la interfaz.
+    """
+    return (
+        normalizar(argumento)
+        or normalizar(os.environ.get(VARIABLE_ENTORNO_MD))
+        or cargar_preferencia(CLAVE_IDIOMA_MD)
+    )
+
+
 # ---------------------------------------------------------------------- #
 # Línea de comandos
 # ---------------------------------------------------------------------- #
@@ -142,6 +171,15 @@ def agregar_opcion_idioma(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def agregar_opcion_idioma_md(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--idioma-md",
+        type=str.lower,
+        choices=list(IDIOMAS),
+        help=t("argparse.idioma_md", variable=VARIABLE_ENTORNO_MD),
+    )
+
+
 def preparar_consola(argv: list[str]) -> None:
     """Fija el idioma de un comando antes de armar su ayuda (que ya sale en ese idioma)."""
     establecer(elegir_idioma(separar_idioma(argv)[0]))
@@ -157,16 +195,20 @@ def archivo_config() -> Path:
     return Path(base) / "planos2md" / "config.json"
 
 
-def cargar_preferencia() -> str:
+CLAVE_IDIOMA = "idioma"  # idioma de la interfaz
+CLAVE_IDIOMA_MD = "idioma_md"  # idioma del .md generado
+
+
+def cargar_preferencia(clave: str = CLAVE_IDIOMA) -> str:
     """El idioma que el usuario eligió la última vez; inglés si no eligió o no se puede leer."""
     try:
-        codigo = json.loads(archivo_config().read_text(encoding="utf-8")).get("idioma")
+        codigo = json.loads(archivo_config().read_text(encoding="utf-8")).get(clave)
     except (OSError, ValueError, AttributeError):
         return POR_DEFECTO
     return codigo if codigo in IDIOMAS else POR_DEFECTO
 
 
-def guardar_preferencia(codigo: str) -> bool:
+def guardar_preferencia(codigo: str, clave: str = CLAVE_IDIOMA) -> bool:
     """Recuerda el idioma elegido. Si no se puede escribir, sigue sin él (devuelve False)."""
     archivo = archivo_config()
     try:
@@ -176,7 +218,7 @@ def guardar_preferencia(codigo: str) -> bool:
                 config = {}
         except (OSError, ValueError):
             config = {}
-        config["idioma"] = codigo
+        config[clave] = codigo
         archivo.parent.mkdir(parents=True, exist_ok=True)
         archivo.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
         return True

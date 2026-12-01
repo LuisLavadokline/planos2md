@@ -4,7 +4,7 @@ import time
 import pytest
 
 from planos2md import gui, i18n
-from planos2md.lote import NOMBRE_INDICE, buscar_trabajos, cerrar_lote, convertir_trabajo
+from planos2md.lote import buscar_trabajos, cerrar_lote, convertir_trabajo, nombre_indice
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def test_ventana_convierte_lo_que_se_suelta(app, pdfs, tmp_path):
     _esperar(app)
     assert _estados(app) == {"memoria.pdf": "✔ Listo", "plano.pdf": "✔ Listo"}
     assert (tmp_path / "memoria.md").exists() and (tmp_path / "plano.md").exists()
-    assert app.estado.cget("text") == f"Listo. Se creó {NOMBRE_INDICE} en «{tmp_path.name}»."
+    assert app.estado.cget("text") == f"Listo. Se creó {nombre_indice('es')} en «{tmp_path.name}»."
     assert str(app.boton_md.cget("state")) == "normal"  # queda seleccionado el primero
 
 
@@ -96,7 +96,7 @@ def test_cambiar_idioma_repinta_la_ventana_y_los_resultados(app, pdfs, tmp_path)
     assert app.raiz.title() == "planos2md — PDF to Markdown"
     assert app.tabla.heading("estado", "text") == "Status"
     assert app.boton_md.cget("text") == "Open .md"
-    assert app.estado.cget("text") == f"Done. {NOMBRE_INDICE} was created in “{tmp_path.name}”."
+    assert app.estado.cget("text") == f"Done. {nombre_indice('es')} was created in “{tmp_path.name}”."
     assert _estados(app) == {"mixto.pdf": "⚠ No text (OCR required): p. 6", "plano.pdf": "✔ Done"}
     fila = app.filas[tmp_path / "mixto.pdf"]
     assert app.tabla.set(fila, "contenido") == "4 text, 1 drawing, 1 scanned"
@@ -109,3 +109,18 @@ def test_cambiar_idioma_repinta_la_ventana_y_los_resultados(app, pdfs, tmp_path)
     assert app.tabla.heading("estado", "text") == "Estado"
     assert _estados(app)["plano.pdf"] == "✔ Listo"
 
+
+
+def test_idioma_del_md_se_elige_aparte(app, pdfs, tmp_path):
+    shutil.copy(pdfs["plano"], tmp_path)
+    shutil.copy(pdfs["mixto"], tmp_path)
+    app.usar_ocr.set(False)
+    assert app.selector_idioma_md.get() == "Español"  # fijado en conftest
+    app.cambiar_idioma_md("en")
+    app.encolar([tmp_path])
+    _esperar(app)
+    assert "## Page 6 · Scanned" in (tmp_path / "mixto.md").read_text(encoding="utf-8")
+    assert app.estado.cget("text") == f"Listo. Se creó INDEX.md en «{tmp_path.name}»."  # la ventana sigue en español
+    assert i18n.cargar_preferencia(i18n.CLAVE_IDIOMA_MD) == "en"
+    assert i18n.cargar_preferencia() == "en"  # nada guardado para la interfaz: el valor por defecto
+    assert i18n.idioma() == "es"
