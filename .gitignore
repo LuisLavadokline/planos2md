@@ -267,3 +267,7 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/windows,linux,macos,python,visualstudiocode
+
+### planos2md ###
+# Conversiones de planos de clientes: nunca se versionan ni se comparten (ver CLAUDE.md)
+pruebas_reales/
