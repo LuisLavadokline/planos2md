@@ -31,7 +31,7 @@ PDF ─► conversor.convertir_pdf
 | `optimizador.py` | Reducción de tokens: repetidos, espacios, tablas compactas, párrafos cortados, datos comunes entre láminas, estimación de tokens. |
 | `conversor.py` | Orquesta una conversión y arma el Markdown final. |
 | `lote.py` | Lotes: qué PDFs convertir, dónde guardar, `INDICE.md`, `--solo-nuevos`. Lo usan la consola y la ventana. |
-| `cli.py` | Comando `planos2md`. |
+| `cli.py` | Comando `planos2md`. Mensajes en el idioma de `i18n.elegir_idioma` (`--idioma`, `PLANOS2MD_LANG`, preferencia de la ventana, inglés). |
 | `gui.py` | Ventana `planos2md-gui` (Tkinter + tkinterdnd2). Convierte en un hilo aparte y avisa a la ventana por una cola. Cambia de idioma al instante: guarda la clave de cada texto y el estado de cada fila para repintarlos. |
 | `recorte.py` | Comando `planos2md-recorte`: PNG de una zona o alrededor de un texto. |
 
@@ -104,7 +104,7 @@ Después borra la línea de `planos2md` si aparece y vuelve a poner el comentari
 
 **Reconocer más etiquetas de cajetín.** Agrega la palabra clave (en mayúsculas y sin tildes) a `_CLAVES_CAJETIN` en `ruta_plano.py`. Si puede ir en medio de la etiqueta («HKS PROJECT NUMBER»), agrégala también a `_RE_CLAVE_INTERNA`.
 
-**Agregar o cambiar un texto de la ventana.** Agrega la clave en `planos2md/locales/en.py` y en `es.py`, con los mismos `{marcadores}`, y úsala con `t("clave", dato=valor)`. Los avisos y errores del motor se crean como `Mensaje("clave", dato=valor)`: se traducen recién al mostrarlos, y en el `.md` se escriben con `mensaje.texto(IDIOMA_MARKDOWN)`. `tests/test_i18n.py` revisa que las dos listas tengan las mismas claves y que todas las claves usadas en el código existan.
+**Agregar o cambiar un texto de la ventana.** Agrega la clave en `planos2md/locales/en.py` y en `es.py`, con los mismos `{marcadores}`, y úsala con `t("clave", dato=valor)`. En la consola, la ayuda se arma con `i18n.crear_parser()` después de `i18n.preparar_consola(argv)`, para que salga en el idioma elegido; los textos de ayuda no pueden llevar `%` (argparse lo interpreta). Los avisos y errores del motor se crean como `Mensaje("clave", dato=valor)`: se traducen recién al mostrarlos, y en el `.md` se escriben con `mensaje.texto(IDIOMA_MARKDOWN)`. `tests/test_i18n.py` revisa que las dos listas tengan las mismas claves y que todas las claves usadas en el código existan.
 
 **Cambiar la skill.** Edita `.claude/skills/planos2md/SKILL.md`. Usa rutas relativas al proyecto (`./.venv/Scripts/…`): el instalador las cambia a absolutas solo para la copia global (`-SkillGlobal`).
 

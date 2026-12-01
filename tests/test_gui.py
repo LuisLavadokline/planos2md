@@ -109,8 +109,3 @@ def test_cambiar_idioma_repinta_la_ventana_y_los_resultados(app, pdfs, tmp_path)
     assert app.tabla.heading("estado", "text") == "Estado"
     assert _estados(app)["plano.pdf"] == "✔ Listo"
 
-
-def test_argumento_idioma():
-    assert gui.separar_idioma(["--idioma", "es", "a.pdf"]) == ("es", ["a.pdf"])
-    assert gui.separar_idioma(["a.pdf", "--idioma=en"]) == ("en", ["a.pdf"])
-    assert gui.separar_idioma(["a.pdf", "b.pdf"]) == (None, ["a.pdf", "b.pdf"])

@@ -69,10 +69,19 @@ def test_errores_claros(pdfs, tmp_path):
 
 
 def test_cli_de_recorte(pdfs, tmp_path, capsys):
-    assert recorte.main([str(pdfs["plano"]), "--pagina", "1", "--zona", "cajetin", "--salida", str(tmp_path)]) == 0
+    argumentos = [str(pdfs["plano"]), "--pagina", "1", "--zona", "cajetin", "--salida", str(tmp_path)]
+    assert recorte.main(argumentos + ["--idioma", "es"]) == 0
     salida = capsys.readouterr().out
     assert "página 1" in salida and "tokens" in salida
+    assert recorte.main([str(pdfs["plano"]), "--pagina", "1", "--zona", "Z9", "--idioma", "es"]) == 1
+    assert "Zona no válida" in capsys.readouterr().err
+
+
+def test_cli_de_recorte_en_ingles_por_defecto(pdfs, tmp_path, capsys):
+    assert recorte.main([str(pdfs["plano"]), "--pagina", "1", "--zona", "titleblock", "--salida", str(tmp_path)]) == 0
+    assert "\tpage 1\t" in capsys.readouterr().out
     assert recorte.main([str(pdfs["plano"]), "--pagina", "1", "--zona", "Z9"]) == 1
+    assert "Invalid zone: “Z9”" in capsys.readouterr().err
 
 
 def test_solo_nuevos_no_reconvierte(tmp_path):

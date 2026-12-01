@@ -1,7 +1,7 @@
 # Propuesta: aplicación de escritorio en inglés y español
 
-> Estado: **fase 1 implementada** (decisiones en §8, notas de la implementación en §10). Alcance de esta primera fase: la ventana (`planos2md-gui`).
-> La línea de comandos, el `.md` generado, la documentación y los scripts de instalación quedan para fases siguientes.
+> Estado: **fases 1 y 2 implementadas** (decisiones en §8, notas en §10 y §11). Fase 1: la ventana (`planos2md-gui`).
+> Fase 2: la consola (`planos2md`, `planos2md-recorte`). El `.md` generado, la documentación y los scripts de instalación quedan para fases siguientes.
 
 ## 1. ¿Es posible?
 
@@ -200,8 +200,28 @@ Fase 1 completa (catálogos, ventana, mensajes del motor, pruebas y documentaci�
   - Sin `al_cambiar()`: la ventana cambia el idioma y se repinta ella misma (`Aplicacion.cambiar_idioma`).
     Una suscripción global dejaba referencias a ventanas ya cerradas.
   - En inglés, el aviso de OCR quedó en *"OCR text, verify figures: p. N"*, más corto, para que entre en la columna *Status*.
-  - `ErrorConversion` acepta un `Mensaje` o un texto simple: `recorte.py` todavía usa texto en español (fase 2).
+  - `ErrorConversion` acepta un `Mensaje` o un texto simple (desde la fase 2, todo el código usa `Mensaje`).
 - La consola fija el español al empezar (`cli.py`) hasta la fase 2. El `.md` y el `INDICE.md` se escriben en español
   (`conversor.IDIOMA_MARKDOWN`) hasta decidir la fase 3.
 - Pruebas nuevas en `tests/test_i18n.py` y `tests/test_gui.py`. Las pruebas fijan el español y usan un `config.json`
   temporal (`tests/conftest.py`), así nunca cambian la preferencia real del usuario.
+
+## 11. Notas de la implementación (fase 2: consola)
+
+- `planos2md` y `planos2md-recorte` traducen la ayuda (`--help`), el progreso, la tabla de resultados, los avisos,
+  los errores y la salida de los recortes. Las claves van con prefijo `cli.`, `recorte.` y `argparse.`.
+- **Idioma al arrancar** (`i18n.elegir_idioma`), igual para la ventana y la consola:
+  `--idioma` → variable `PLANOS2MD_LANG` → preferencia guardada desde la ventana → inglés.
+  La variable acepta `es_ES` o `es-MX`; un código desconocido se ignora. En la consola, `--idioma fr` es un error de uso.
+  Ni `--idioma` ni la variable se guardan como preferencia.
+- La ayuda se arma después de fijar el idioma (`i18n.preparar_consola`), con `i18n.crear_parser`: traduce
+  "usage:", los títulos de sección, `-h` y `--version`, y los nombres de valor (`FOLDER`/`CARPETA`, `RANGE`/`RANGO`…).
+- **Sin cambiar a propósito:**
+  - Los nombres de las opciones (`--salida`, `--solo-nuevos`, `--modo documento|plano`…), porque los usan la skill,
+    el agente y la documentación. Agregar alias en inglés (`--output`, `--only-new`) queda como decisión para la fase 4.
+  - Los mensajes de error propios de argparse ("the following arguments are required…") siguen en inglés:
+    argparse no trae traducción al español y parchearlo sería frágil.
+- `planos2md-recorte --zona` acepta también `titleblock` (además de `cajetin`).
+- La skill `planos2md` dice ahora que la salida puede decir `Unchanged:` o `Sin cambios:`.
+- Pruebas nuevas en `tests/test_i18n.py` (orden de elección, ayuda en los dos idiomas, consola con la variable)
+  y `tests/test_recorte.py` (recortes en inglés por defecto).

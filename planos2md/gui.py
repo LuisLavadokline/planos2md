@@ -6,7 +6,7 @@ ventana nunca se congela.
 
 Inglés o español: la lista de arriba a la derecha cambia el idioma al instante. Cada
 texto se guarda por su clave (y cada fila por su estado o su `Resumen`) para volver
-a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` fuerza un idioma.
+a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` (o PLANOS2MD_LANG=es) fuerza un idioma.
 """
 
 import os
@@ -483,31 +483,14 @@ def crear_raiz() -> tk.Tk:
     return TkinterDnD.Tk() if TkinterDnD is not None else tk.Tk()
 
 
-def separar_idioma(argv: list[str]) -> tuple[str | None, list[str]]:
-    """Saca `--idioma XX` (o `--idioma=XX`) de los argumentos; el resto son archivos."""
-    idioma, resto = None, []
-    i = 0
-    while i < len(argv):
-        if argv[i] == "--idioma" and i + 1 < len(argv):
-            idioma = argv[i + 1]
-            i += 2
-            continue
-        if argv[i].startswith("--idioma="):
-            idioma = argv[i].split("=", 1)[1]
-        else:
-            resto.append(argv[i])
-        i += 1
-    return idioma, resto
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("--version", "-V"):
         print(f"planos2md {__version__}")
         return 0
-    idioma, argv = separar_idioma(argv)
-    # Forzar el idioma por argumento no lo guarda como preferencia; un código desconocido se ignora.
-    i18n.establecer(idioma if idioma in i18n.IDIOMAS else i18n.cargar_preferencia())
+    idioma, argv = i18n.separar_idioma(argv)  # el resto son archivos (desde "Enviar a")
+    # `--idioma` y PLANOS2MD_LANG no se guardan como preferencia; un código desconocido se ignora.
+    i18n.establecer(i18n.elegir_idioma(idioma))
     raiz = crear_raiz()
     app = Aplicacion(raiz)
     if argv:  # desde "Enviar a": empezar con lo que eligió el usuario

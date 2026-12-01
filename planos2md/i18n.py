@@ -1,4 +1,4 @@
-"""Idiomas de la interfaz: inglés (por defecto) y español.
+"""Idiomas de la interfaz (ventana y consola): inglés (por defecto) y español.
 
 Los textos viven en `planos2md/locales/<código>.py` como diccionarios `clave -> texto`.
 Se piden con `t("clave", dato=valor)`; si un texto falta en un idioma, se usa el inglés.
@@ -8,6 +8,7 @@ recién al mostrarlos: así, al cambiar de idioma con la ventana abierta, tambi�
 los resultados que ya estaban en pantalla.
 """
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ from planos2md.locales import en, es
 
 IDIOMAS = {"en": "English", "es": "Español"}
 POR_DEFECTO = "en"
+VARIABLE_ENTORNO = "PLANOS2MD_LANG"  # p. ej. PLANOS2MD_LANG=es (también acepta "es_ES", "es-MX")
 _CATALOGOS: dict[str, dict[str, str]] = {"en": en.TEXTOS, "es": es.TEXTOS}
 
 _actual = POR_DEFECTO
@@ -71,6 +73,78 @@ class Mensaje:
         return isinstance(otro, Mensaje) and (self.clave, self.datos) == (otro.clave, otro.datos)
 
     __hash__ = None
+
+
+# ---------------------------------------------------------------------- #
+# Qué idioma usar al arrancar
+# ---------------------------------------------------------------------- #
+
+
+def separar_idioma(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Saca `--idioma XX` (o `--idioma=XX`) de los argumentos y devuelve el código y el resto."""
+    codigo, resto = None, []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--idioma" and i + 1 < len(argv):
+            codigo = argv[i + 1]
+            i += 2
+            continue
+        if argv[i].startswith("--idioma="):
+            codigo = argv[i].split("=", 1)[1]
+        else:
+            resto.append(argv[i])
+        i += 1
+    return codigo, resto
+
+
+def normalizar(codigo: str | None) -> str | None:
+    """"es", "ES", "es_ES" o "es-MX" -> "es"; None si no es un idioma disponible."""
+    if not codigo:
+        return None
+    corto = codigo.strip().lower().replace("-", "_").split("_")[0]
+    return corto if corto in IDIOMAS else None
+
+
+def elegir_idioma(argumento: str | None = None) -> str:
+    """El idioma al arrancar: `--idioma`, luego `PLANOS2MD_LANG`, luego el guardado y, si no, inglés.
+
+    Un código desconocido se ignora y se pasa al siguiente.
+    """
+    return normalizar(argumento) or normalizar(os.environ.get(VARIABLE_ENTORNO)) or cargar_preferencia()
+
+
+# ---------------------------------------------------------------------- #
+# Línea de comandos
+# ---------------------------------------------------------------------- #
+
+
+class _FormatoAyuda(argparse.RawDescriptionHelpFormatter):
+    def add_usage(self, usage, actions, groups, prefix=None):
+        return super().add_usage(usage, actions, groups, t("argparse.uso") if prefix is None else prefix)
+
+
+def crear_parser(**opciones) -> argparse.ArgumentParser:
+    """Un `ArgumentParser` con la ayuda en el idioma actual (uso, secciones y -h).
+
+    Los mensajes de error propios de argparse ("the following arguments are required…")
+    siguen en inglés: argparse no trae traducción al español.
+    """
+    parser = argparse.ArgumentParser(formatter_class=_FormatoAyuda, add_help=False, **opciones)
+    parser._positionals.title = t("argparse.posicionales")
+    parser._optionals.title = t("argparse.opciones")
+    parser.add_argument("-h", "--help", action="help", help=t("argparse.ayuda"))
+    return parser
+
+
+def agregar_opcion_idioma(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--idioma", type=str.lower, choices=list(IDIOMAS), help=t("argparse.idioma", variable=VARIABLE_ENTORNO)
+    )
+
+
+def preparar_consola(argv: list[str]) -> None:
+    """Fija el idioma de un comando antes de armar su ayuda (que ya sale en ese idioma)."""
+    establecer(elegir_idioma(separar_idioma(argv)[0]))
 
 
 # ---------------------------------------------------------------------- #
