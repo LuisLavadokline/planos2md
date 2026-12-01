@@ -1,7 +1,15 @@
-# Propuesta: aplicación de escritorio en inglés y español
+# Propuesta: planos2md en inglés y español
 
-> Estado: **las cuatro fases implementadas** (decisiones en §8, notas en §10 a §13). Fase 1: la ventana (`planos2md-gui`).
-> Fase 2: la consola (`planos2md`, `planos2md-recorte`). Fase 3: el idioma del `.md` generado. Fase 4: documentación, scripts de Windows y opciones en inglés.
+> **Estado: terminada.** Las cuatro fases están implementadas (2026-12-01):
+>
+> 1. La ventana (`planos2md-gui`). Notas en §10.
+> 2. La consola (`planos2md`, `planos2md-recorte`). Notas en §11.
+> 3. El idioma del `.md` generado. Notas en §12.
+> 4. Documentación, scripts de Windows y opciones en inglés. Notas en §13.
+>
+> **Cómo leer este documento.** §1 a §7 y §9 son la propuesta original, escrita antes de empezar y pensada para la fase 1:
+> se conservan como registro de lo que se analizó. Lo vigente son las decisiones de §8 y las notas de implementación de
+> §10 a §13, que dicen en qué cambió cada fase respecto del plan. El resumen de cómo quedó está en §14.
 
 ## 1. ¿Es posible?
 
@@ -126,6 +134,7 @@ Orden propuesto:
 
 Opción a decidir (§8): en el paso 2, detectar el idioma de Windows y abrir en español si Windows está en español. Es más
 amable para usuarios hispanohablantes, pero contradice "inglés como idioma principal" en la primera apertura.
+*Decidido en §8: no se detecta el idioma de Windows. En la fase 2 se sumó la variable `PLANOS2MD_LANG` (§11).*
 
 También se puede forzar desde la línea de comandos para pruebas o accesos directos: `planos2md-gui --idioma es`.
 
@@ -150,20 +159,22 @@ Límites conocidos, propios de Windows y no del proyecto:
 - Los botones de los cuadros de diálogo del sistema (Aceptar/Cancelar en `messagebox` y en el selector de archivos) salen en
   el idioma de Windows, no en el de la aplicación. Los títulos y mensajes sí se traducen.
 - El nombre del acceso "Enviar a > PDF a Markdown (planos2md)" lo crea `instalar.ps1`; se trata en la fase de instaladores.
+  *Hecho en la fase 4 (§13): el acceso se llama según el idioma.*
 
 ## 7. Fases siguientes (para tenerlas a la vista)
 
-1. **Ventana** ← esta propuesta.
+1. **Ventana** ← esta propuesta. *Hecha (§10).*
 2. **Línea de comandos**: `--help`, tabla de resultados y avisos con el mismo catálogo; opción `--idioma` y variable
-   `PLANOS2MD_LANG`.
+   `PLANOS2MD_LANG`. *Hecha (§11).*
 3. **Idioma del `.md` generado**: encabezados ("Page 3 · Drawing", "Title block"), cabecera YAML e `INDICE.md`/`INDEX.md`.
    Decisión clave: ¿lo define el idioma de la interfaz o una opción aparte? Recomiendo **opción aparte**, porque el `.md` lo lee
    Claude, no el usuario, y cambiarlo afecta a la skill `planos2md`, al agente `lector-planos` y a las búsquedas de "Página N".
    *Nota*: las palabras clave que reconocen los cajetines en `ruta_plano.py` (PLANO, LÁMINA, SHEET, DRAWING…) ya reconocen
-   ambos idiomas y no se tocan: dependen del idioma del PDF, no del de la aplicación.
+   ambos idiomas y no se tocan: dependen del idioma del PDF, no del de la aplicación. *Hecha, con opción aparte (§12).*
 4. **Documentación e instaladores**: README y `docs/` en inglés con versión en español (`README.es.md`), mensajes de
    `instalar.ps1`/`desinstalar.ps1`, nombre del acceso directo. Pasar comentarios y nombres del código a inglés sería una fase
    aparte y opcional: es un cambio grande (todo el código usa nombres en español) que no aporta nada al usuario final.
+   *Hecha, con alias en inglés para las opciones de la consola (§13). El código sigue en español.*
 
 ## 8. Decisiones tomadas (2026-12-01)
 
@@ -188,6 +199,9 @@ Límites conocidos, propios de Windows y no del proyecto:
 
 Fase 1 completa (catálogos, ventana, mensajes del motor, pruebas y documentación): un cambio mediano, del orden de
 400–600 líneas entre código nuevo, catálogos y pruebas, sin dependencias nuevas y sin cambiar el `.md` que se genera.
+
+*Resultado: las cuatro fases sumaron unas 1.500 líneas nuevas en el código y las pruebas (`planos2md/` y `tests/`), más la
+documentación en inglés, sin dependencias nuevas. Las pruebas pasaron de unas 90 a 129.*
 
 ## 10. Notas de la implementación (fase 1)
 
@@ -271,3 +285,24 @@ Decisiones (2026-12-01): alias en inglés para las opciones, y documentación co
 - **Sin cambiar:** el código, sus comentarios y sus nombres siguen en español (§7: pasarlos a inglés sería otra fase, opcional).
 - Pruebas nuevas en `tests/test_i18n.py` (opciones en inglés y español, `--language`, orden de la ayuda, recortes con
   opciones en inglés). Los scripts de Windows se probaron a mano: instalación con `-Language en` y con `-Idioma es`.
+
+## 14. Cómo quedó
+
+| Parte | Inglés y español | Cómo se elige el idioma |
+|---|---|---|
+| Ventana | Todos los textos, también los avisos y errores del motor; cambia al instante | Lista arriba a la derecha (se recuerda); `--language`/`--idioma`; `PLANOS2MD_LANG` |
+| Consola | Ayuda, progreso, tabla de resultados, avisos, errores y recortes | `--language`/`--idioma` → `PLANOS2MD_LANG` → lo elegido en la ventana → inglés |
+| Opciones de la consola | Cada una con nombre en inglés y en español; los dos funcionan siempre | — |
+| `.md` generado | Cabecera YAML, encabezados, avisos e índice (`INDEX.md`/`INDICE.md`); el texto del PDF no se toca | `--md-language`/`--idioma-md` → `PLANOS2MD_MD_LANG` → lo elegido en la ventana → inglés |
+| Scripts de Windows | Mensajes del instalador, desinstalador y empaquetador, y nombre de los accesos | `-Language`/`-Idioma` → `PLANOS2MD_LANG` → lo elegido en la ventana → inglés |
+| Documentación | `README.md` y `docs/INSTALL.md`, `USAGE.md`, `DEVELOPMENT.md`; en español, `README.es.md`, `INSTALACION.md`, `USO.md`, `DESARROLLO.md` | Enlace arriba de cada guía |
+
+**Sigue en español a propósito:** el código, sus comentarios y nombres; `CLAUDE.md`, la skill `planos2md`, el agente
+`lector-planos` y estas propuestas. La skill y el agente leen `.md` en los dos idiomas.
+
+**Límites conocidos** (no tienen arreglo razonable):
+
+- Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
+- Los botones de los cuadros de diálogo de Windows (Aceptar, Cancelar, el selector de archivos) salen en el idioma de Windows.
+
+**Fuera del alcance:** pasar el código a inglés (ver §7). Si se hace algún día, conviene una propuesta aparte.
