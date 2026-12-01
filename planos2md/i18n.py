@@ -97,16 +97,19 @@ class Mensaje:
 # ---------------------------------------------------------------------- #
 
 
+OPCIONES_IDIOMA = ("--idioma", "--language")
+
+
 def separar_idioma(argv: list[str]) -> tuple[str | None, list[str]]:
-    """Saca `--idioma XX` (o `--idioma=XX`) de los argumentos y devuelve el código y el resto."""
+    """Saca `--idioma XX` o `--language XX` (también con "=") de los argumentos y devuelve el código y el resto."""
     codigo, resto = None, []
     i = 0
     while i < len(argv):
-        if argv[i] == "--idioma" and i + 1 < len(argv):
+        if argv[i] in OPCIONES_IDIOMA and i + 1 < len(argv):
             codigo = argv[i + 1]
             i += 2
             continue
-        if argv[i].startswith("--idioma="):
+        if argv[i].startswith(tuple(f"{o}=" for o in OPCIONES_IDIOMA)):
             codigo = argv[i].split("=", 1)[1]
         else:
             resto.append(argv[i])
@@ -165,15 +168,28 @@ def crear_parser(**opciones) -> argparse.ArgumentParser:
     return parser
 
 
+def opcion(espanol: str, ingles: str) -> tuple[str, str]:
+    """Los dos nombres de una opción ("--salida", "--output"), con el del idioma actual primero en la ayuda.
+
+    Los dos funcionan siempre, sea cual sea el idioma: la skill y los scripts usan los nombres en español.
+    """
+    return (ingles, espanol) if idioma() == "en" else (espanol, ingles)
+
+
 def agregar_opcion_idioma(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--idioma", type=str.lower, choices=list(IDIOMAS), help=t("argparse.idioma", variable=VARIABLE_ENTORNO)
+        *opcion(*OPCIONES_IDIOMA),
+        dest="idioma",
+        type=str.lower,
+        choices=list(IDIOMAS),
+        help=t("argparse.idioma", variable=VARIABLE_ENTORNO),
     )
 
 
 def agregar_opcion_idioma_md(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--idioma-md",
+        *opcion("--idioma-md", "--md-language"),
+        dest="idioma_md",
         type=str.lower,
         choices=list(IDIOMAS),
         help=t("argparse.idioma_md", variable=VARIABLE_ENTORNO_MD),

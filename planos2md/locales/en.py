@@ -97,17 +97,17 @@ TEXTOS = {
         "Examples:\n"
         "  planos2md report.pdf\n"
         "  planos2md C:\\Projects\\Bridge -o C:\\Projects\\Bridge_md\n"
-        "  planos2md drawings.pdf --paginas 1-3,7 --modo plano"
+        "  planos2md drawings.pdf --pages 1-3,7 --mode drawing"
     ),
     "cli.metavar_entradas": "PDF_OR_FOLDER",
     "cli.metavar_carpeta": "FOLDER",
     "cli.metavar_rango": "RANGE",
     "cli.metavar_idiomas": "LANGUAGES",
+    "cli.valores_modo": "auto,document,drawing",
     "cli.ayuda_entradas": "PDF files or folders (subfolders included)",
     "cli.ayuda_salida": "folder to save the .md files in (default: next to each PDF)",
     "cli.ayuda_modo": (
-        "auto: detects each page (recommended); documento/plano: forces how pages with text are treated "
-        "(document or drawing)"
+        "auto: detects each page (recommended); document/drawing: forces how pages with text are treated"
     ),
     "cli.ayuda_paginas": 'only these pages, e.g. "1-3,7" (useful for large PDFs)',
     "cli.ayuda_ocr": 'languages to read scans and SHX drawings, joined with "+" (default {defecto})',
@@ -128,9 +128,9 @@ TEXTOS = {
     "recorte.descripcion": "Crops an area of a PDF drawing as a PNG image, to see the geometry the Markdown leaves out.",
     "recorte.ejemplos": (
         "Examples:\n"
-        '  planos2md-recorte drawings.pdf --pagina 9 --buscar "STAIR A"\n'
-        "  planos2md-recorte drawings.pdf --pagina 9 --zona B2\n"
-        "  planos2md-recorte drawings.pdf --pagina 9 --zona titleblock\n"
+        '  planos2md-recorte drawings.pdf --page 9 --search "STAIR A"\n'
+        "  planos2md-recorte drawings.pdf --page 9 --zone B2\n"
+        "  planos2md-recorte drawings.pdf --page 9 --zone titleblock\n"
         "Zone grid: columns A-D from left to right, rows 1-3 from top to bottom."
     ),
     "recorte.ayuda_pagina": "page number (as in “## Page N” or “## Página N” in the .md)",
@@ -153,9 +153,9 @@ TEXTOS = {
         "Invalid zone: “{zona}”. Use a cell from A1 to D3 (columns A-D from left to right, "
         "rows 1-3 from top to bottom), “titleblock” or fractions x0,y0,x1,y1."
     ),
-    "recorte.zona_o_buscar": "Give either a zone (--zona) or a text to search for (--buscar), one of the two.",
+    "recorte.zona_o_buscar": "Give either a zone (--zone) or a text to search for (--search), one of the two.",
     "recorte.pagina_no_existe": "Page {pagina} does not exist: “{nombre}” has {total}.",
-    "recorte.falta_pagina": "To crop a zone, give the page (--pagina).",
+    "recorte.falta_pagina": "To crop a zone, give the page (--page).",
     "recorte.no_encontrado_pagina": "“{texto}” was not found on page {pagina}.",
     "recorte.no_encontrado_pdf": "“{texto}” was not found in the PDF.",
     # OCR setup

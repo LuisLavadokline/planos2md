@@ -10,6 +10,7 @@ Uso:  planos2md-recorte PLANO.pdf --pagina 9 --buscar "STAIR A"
       planos2md-recorte PLANO.pdf --pagina 9 --zona cajetin
 
 Los mensajes salen en el idioma de la consola (`--idioma`, PLANOS2MD_LANG o el de la ventana).
+Cada opción tiene nombre en español y en inglés (`--zona` / `--zone`).
 """
 
 import re
@@ -169,15 +170,22 @@ def main(argv: list[str] | None = None) -> int:
         prog="planos2md-recorte", description=t("recorte.descripcion"), epilog=t("recorte.ejemplos")
     )
     parser.add_argument("pdf", type=Path, metavar="PDF")
-    parser.add_argument("--pagina", type=int, metavar="N", help=t("recorte.ayuda_pagina"))
+    op = i18n.opcion  # cada opción en español y en inglés; las dos funcionan siempre
+    parser.add_argument(*op("--pagina", "--page"), dest="pagina", type=int, metavar="N", help=t("recorte.ayuda_pagina"))
     grupo = parser.add_mutually_exclusive_group(required=True)
-    grupo.add_argument("--zona", metavar=t("recorte.metavar_zona"), help=t("recorte.ayuda_zona"))
+    grupo.add_argument(*op("--zona", "--zone"), dest="zona", metavar=t("recorte.metavar_zona"), help=t("recorte.ayuda_zona"))
     grupo.add_argument(
-        "--buscar", metavar=t("recorte.metavar_texto"), help=t("recorte.ayuda_buscar", maximo=MAX_HALLAZGOS)
+        *op("--buscar", "--search"), dest="buscar", metavar=t("recorte.metavar_texto"),
+        help=t("recorte.ayuda_buscar", maximo=MAX_HALLAZGOS),
     )
-    parser.add_argument("--margen", type=float, default=0.08, metavar=t("recorte.metavar_margen"), help=t("recorte.ayuda_margen", defecto=0.08))
+    parser.add_argument(
+        *op("--margen", "--margin"), dest="margen", type=float, default=0.08, metavar=t("recorte.metavar_margen"),
+        help=t("recorte.ayuda_margen", defecto=0.08),
+    )
     parser.add_argument("--max-px", type=int, default=MAX_PIXELES, metavar="PX", help=t("recorte.ayuda_max_px", defecto=MAX_PIXELES))
-    parser.add_argument("--salida", type=Path, metavar=t("cli.metavar_carpeta"), help=t("recorte.ayuda_salida"))
+    parser.add_argument(
+        *op("--salida", "--output"), dest="salida", type=Path, metavar=t("cli.metavar_carpeta"), help=t("recorte.ayuda_salida")
+    )
     i18n.agregar_opcion_idioma(parser)
     args = parser.parse_args(argv)
     try:

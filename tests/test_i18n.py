@@ -245,3 +245,46 @@ def test_idioma_de_md_desconocido(tmp_path):
     ajeno.write_text("# Mis notas\n", encoding="utf-8")
     assert idioma_de_md(ajeno) is None  # un .md que no es de planos2md no se reconvierte por idioma
     assert idioma_de_md(tmp_path / "no_existe.md") is None
+
+
+# ---------------------------------------------------------------------- #
+# Opciones con nombre en inglés y en español
+# ---------------------------------------------------------------------- #
+
+
+def test_separar_idioma_acepta_language():
+    assert i18n.separar_idioma(["--language", "es", "a.pdf"]) == ("es", ["a.pdf"])
+    assert i18n.separar_idioma(["--language=en"]) == ("en", [])
+
+
+def test_las_opciones_en_ingles_y_en_espanol_dan_lo_mismo():
+    from planos2md import cli
+
+    ingles = cli._argumentos(["a.pdf", "--output", "x", "--mode", "drawing", "--pages", "1-2", "--no-ocr", "--only-new", "--md-language", "EN"])
+    espanol = cli._argumentos(["a.pdf", "--salida", "x", "--modo", "plano", "--paginas", "1-2", "--sin-ocr", "--solo-nuevos", "--idioma-md", "en"])
+    assert vars(ingles) == vars(espanol)
+    assert ingles.modo == "plano" and ingles.idioma_md == "en"
+    assert cli._argumentos(["a.pdf", "--mode", "document"]).modo == "documento"
+    with pytest.raises(SystemExit):
+        cli._argumentos(["a.pdf", "--mode", "otro"])
+
+
+def test_la_ayuda_pone_primero_el_nombre_del_idioma_actual(capsys):
+    from planos2md import cli
+
+    with pytest.raises(SystemExit):
+        cli.main(["--help", "--language", "en"])
+    ayuda = capsys.readouterr().out
+    assert "-o, --output, --salida FOLDER" in ayuda and "--mode, --modo {auto,document,drawing}" in ayuda
+    with pytest.raises(SystemExit):
+        cli.main(["--help", "--idioma", "es"])
+    ayuda = capsys.readouterr().out
+    assert "-o, --salida, --output CARPETA" in ayuda and "--modo, --mode {auto,documento,plano}" in ayuda
+
+
+def test_recorte_con_opciones_en_ingles(pdfs, tmp_path, capsys):
+    from planos2md import recorte
+
+    assert recorte.main([str(pdfs["plano"]), "--page", "1", "--zone", "titleblock", "--output", str(tmp_path)]) == 0
+    assert "\tpage 1\t" in capsys.readouterr().out
+    assert list(tmp_path.glob("*.png"))

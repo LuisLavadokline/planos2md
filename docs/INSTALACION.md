@@ -1,5 +1,7 @@
 # Instalación
 
+[English](INSTALL.md) · **Español**
+
 planos2md vive entero en su carpeta: el programa, los idiomas del OCR, la skill y el agente de Claude Code. Fuera de ella solo se instalan **Python** y **Tesseract**, y se crean dos accesos de Windows. La instalación se hace **una vez en cada computadora**.
 
 ## Requisitos
@@ -32,6 +34,8 @@ El instalador hace esto:
 
 Al final debe aparecer `== Listo`. Si algo falla, el mensaje dice qué falta. Ver también [Solución de problemas](#solución-de-problemas).
 
+**Idioma del instalador.** Sus mensajes y el nombre de los accesos salen en inglés o en español, elegidos en el mismo orden que el programa: la opción `-Idioma`, la variable de entorno `PLANOS2MD_LANG`, el idioma elegido en la ventana y, si no hay nada, inglés. En inglés, los accesos se llaman **PDF to Markdown**. Volver a instalar en el otro idioma reemplaza los accesos: nunca quedan dos.
+
 ### Opciones del instalador
 
 Desde PowerShell, en la carpeta del proyecto:
@@ -45,6 +49,9 @@ powershell -ExecutionPolicy Bypass -File instalar.ps1 -SinPreguntas -SinAccesos
 | `-SinPreguntas` | No pregunta nada: instala Tesseract si falta. |
 | `-SinAccesos` | No crea los accesos de Windows (útil en servidores o para pruebas). |
 | `-SkillGlobal` | Copia además la skill a `%USERPROFILE%\.claude\skills\planos2md`, para que Claude Code la use **en cualquier carpeta**, no solo en la del proyecto. Es la única opción que escribe fuera del proyecto, aparte de los accesos. |
+| `-Idioma en` / `-Idioma es` | Idioma de los mensajes y del nombre de los accesos. |
+
+Cada opción tiene también nombre en inglés: `-NoPrompt`, `-NoShortcuts`, `-GlobalSkill` y `-Language`. `desinstalar.ps1` y `empaquetar.ps1` también aceptan `-Idioma`.
 
 ## Llevar el proyecto a otra computadora
 
@@ -106,7 +113,7 @@ Solo autoriza esos dos programas del proyecto. Es una decisión tuya: el proyect
 
 ## Desinstalar
 
-1. Doble clic en **`desinstalar.bat`**: quita los accesos de Windows y, si se instaló con `-SkillGlobal`, la copia global de la skill.
+1. Doble clic en **`desinstalar.bat`**: quita los accesos de Windows (en cualquier idioma) y, si se instaló con `-SkillGlobal`, la copia global de la skill.
 2. Borra la carpeta del proyecto.
 3. *(Opcional)* Quita Tesseract:
 
@@ -125,7 +132,7 @@ Los `.md` que generaste quedan donde están.
 | La ventana no se abre al usar «Enviar a» | Se movió la carpeta del proyecto después de instalar | Ejecuta de nuevo `instalar.bat` desde la nueva ubicación. |
 | No aparece «PDF a Markdown» en «Enviar a» | El Explorador no recargó la lista | Cierra y vuelve a abrir el Explorador. |
 | «Tesseract no instalado» en la ventana | Falta Tesseract | `winget install UB-Mannheim.TesseractOCR`, o ejecuta `instalar.bat` y responde S. |
-| Las páginas escaneadas dicen «Sin texto (requiere OCR)» | OCR desactivado o sin Tesseract | Activa la casilla de OCR en la ventana, o no uses `--sin-ocr`. |
+| Las páginas escaneadas dicen «Sin texto (requiere OCR)» | OCR desactivado o sin Tesseract | Activa la casilla de OCR en la ventana, o no uses `--sin-ocr` (`--no-ocr`). |
 | «está protegido con contraseña» | El PDF tiene contraseña de apertura | Ábrelo en tu visor, guárdalo sin contraseña y conviértelo. |
 | Claude Code no usa planos2md | Claude Code no se abrió en la carpeta del proyecto | Ábrelo en esta carpeta, o instala con `-SkillGlobal`. |
 | Claude dice que no existe `./.venv/Scripts/planos2md.exe` | El proyecto no está instalado en esa computadora | Ejecuta `instalar.bat`. |

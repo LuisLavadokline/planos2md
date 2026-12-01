@@ -1,5 +1,7 @@
 # Uso
 
+[English](USAGE.md) · **Español**
+
 Hay cuatro formas de usar planos2md, de la más simple a la más completa:
 
 1. [«Enviar a» de Windows](#1-enviar-a-de-windows): clic derecho en los PDFs.
@@ -14,7 +16,7 @@ Al final: [cómo leer el `.md`](#cómo-leer-el-md-generado), [recortes de imagen
 ## 1. «Enviar a» de Windows
 
 1. En el Explorador, selecciona uno o varios PDFs, o una carpeta.
-2. Clic derecho → **Enviar a → PDF a Markdown**.
+2. Clic derecho → **Enviar a → PDF a Markdown** (en inglés, *PDF to Markdown*; el instalador lo nombra en el idioma elegido).
 3. Se abre la ventana y empieza a convertir sola.
 
 Cada `.md` queda **junto a su PDF**, con el mismo nombre: `estructuras.pdf` → `estructuras.md`.
@@ -55,7 +57,7 @@ En la carpeta del proyecto:
 | Opción | Efecto |
 |---|---|
 | `PDF_O_CARPETA …` | Uno o varios PDFs o carpetas (se recorren las subcarpetas). |
-| `-o CARPETA` | Guarda los `.md` en esa carpeta (por defecto, junto a cada PDF). |
+| `-o CARPETA`, `--salida CARPETA` | Guarda los `.md` en esa carpeta (por defecto, junto a cada PDF). |
 | `--paginas 1-3,7` | Solo esas páginas. Útil para juegos grandes. |
 | `--modo documento` / `--modo plano` | Fuerza el tratamiento si la detección automática se equivoca (por defecto, `auto`). |
 | `--solo-nuevos` | Salta los PDFs cuyo `.md` ya existe, es más reciente que el PDF y está en el idioma pedido. |
@@ -75,7 +77,7 @@ Al terminar muestra una tabla con páginas, contenido, tokens del texto bruto fr
 3. El idioma elegido en la ventana.
 4. Si no hay nada de lo anterior, inglés.
 
-Los nombres de las opciones (`--salida`, `--solo-nuevos`…) son los mismos en los dos idiomas. Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
+Cada opción tiene también nombre en inglés, y los dos funcionan siempre: `--output`, `--pages`, `--mode document|drawing`, `--only-new`, `--no-ocr`, `--language`, `--md-language`. La ayuda (`--help`) pone primero el nombre del idioma actual. Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
 
 **Idioma del `.md`.** Va aparte del de los mensajes, porque el `.md` lo lee Claude. Se decide en este orden:
 
@@ -187,6 +189,8 @@ El `.md` trae el texto, no el dibujo. Para ver una zona de un plano:
 | `--margen 0.25` | Más contexto alrededor del texto buscado (por defecto 0.08 del lado corto de la hoja). Útil para que entren las burbujas de los ejes. |
 | `--max-px 1568` | Lado mayor de la imagen. |
 | `--salida CARPETA` | Dónde guardar los PNG (por defecto, `%TEMP%\planos2md\recortes`). |
+
+También funcionan los nombres en inglés: `--page`, `--search`, `--zone`, `--margin`, `--output`.
 
 Cada imagen se ajusta a lo que Claude aprovecha (≤1568 px por lado y ≤1,15 megapíxeles), así que cuesta unos 1.000–1.600 tokens. La salida muestra la ruta, el tamaño y los tokens estimados de cada recorte.
 

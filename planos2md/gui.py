@@ -6,7 +6,7 @@ ventana nunca se congela.
 
 Inglés o español: la lista de arriba a la derecha cambia el idioma al instante. Cada
 texto se guarda por su clave (y cada fila por su estado o su `Resumen`) para volver
-a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` (o PLANOS2MD_LANG=es) fuerza un idioma.
+a pintarlo en el idioma nuevo. `planos2md-gui --idioma es` (o `--language es`, o PLANOS2MD_LANG=es) fuerza un idioma.
 El idioma del `.md` se elige aparte, en las opciones (o con PLANOS2MD_MD_LANG).
 """
 

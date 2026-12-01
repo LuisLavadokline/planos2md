@@ -1,7 +1,7 @@
 # Propuesta: aplicación de escritorio en inglés y español
 
-> Estado: **fases 1, 2 y 3 implementadas** (decisiones en §8, notas en §10, §11 y §12). Fase 1: la ventana (`planos2md-gui`).
-> Fase 2: la consola (`planos2md`, `planos2md-recorte`). Fase 3: el idioma del `.md` generado. La documentación y los scripts de instalación quedan para la fase 4.
+> Estado: **las cuatro fases implementadas** (decisiones en §8, notas en §10 a §13). Fase 1: la ventana (`planos2md-gui`).
+> Fase 2: la consola (`planos2md`, `planos2md-recorte`). Fase 3: el idioma del `.md` generado. Fase 4: documentación, scripts de Windows y opciones en inglés.
 
 ## 1. ¿Es posible?
 
@@ -249,3 +249,25 @@ Fase 1 completa (catálogos, ventana, mensajes del motor, pruebas y documentaci�
 - Pruebas nuevas en `tests/test_i18n.py` (`.md` en inglés, sección común, orden de elección, `INDEX.md`,
   `--solo-nuevos` con otro idioma) y `tests/test_gui.py` (idioma del `.md` aparte del de la ventana).
   `tests/conftest.py` fija el `.md` en español para las pruebas que ya existían.
+
+## 13. Notas de la implementación (fase 4: documentación, scripts de Windows y opciones en inglés)
+
+Decisiones (2026-12-01): alias en inglés para las opciones, y documentación con el inglés como principal y el español aparte.
+
+- **Opciones de la consola con dos nombres** (`i18n.opcion`): `--output`/`--salida`, `--pages`/`--paginas`,
+  `--mode document|drawing`/`--modo documento|plano`, `--only-new`/`--solo-nuevos`, `--no-ocr`/`--sin-ocr`,
+  `--language`/`--idioma`, `--md-language`/`--idioma-md`; en los recortes, `--page`, `--zone`, `--search`, `--margin`,
+  `--output`. Los dos funcionan siempre; la ayuda pone primero el del idioma actual. La skill sigue usando los nombres en
+  español, que no cambian. `planos2md-gui` acepta también `--language`.
+- **Documentación:** `README.md`, `docs/INSTALL.md`, `docs/USAGE.md` y `docs/DEVELOPMENT.md` en inglés; el español queda en
+  `README.es.md` y en `docs/INSTALACION.md`, `USO.md` y `DESARROLLO.md`, con un enlace arriba al otro idioma. Las propuestas,
+  `CLAUDE.md`, la skill y el agente siguen en español (los lee Claude o el equipo, y el código está en español).
+- **Scripts de Windows:** `instalar.ps1`, `desinstalar.ps1` y `empaquetar.ps1` hablan inglés o español con el mismo orden
+  que el programa (`-Idioma`/`-Language`, `PLANOS2MD_LANG`, preferencia de la ventana, inglés), con la lógica común en
+  `idioma.ps1`. Las opciones del instalador tienen alias en inglés (`-NoPrompt`, `-NoShortcuts`, `-GlobalSkill`).
+- **Accesos:** se llaman *PDF to Markdown (planos2md)* en inglés y *PDF a Markdown (planos2md)* en español. El instalador
+  quita el del otro idioma antes de crear el suyo, y el desinstalador quita los dos.
+- `pyproject.toml`: descripción en inglés.
+- **Sin cambiar:** el código, sus comentarios y sus nombres siguen en español (§7: pasarlos a inglés sería otra fase, opcional).
+- Pruebas nuevas en `tests/test_i18n.py` (opciones en inglés y español, `--language`, orden de la ayuda, recortes con
+  opciones en inglés). Los scripts de Windows se probaron a mano: instalación con `-Language en` y con `-Idioma es`.

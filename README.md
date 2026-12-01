@@ -1,52 +1,60 @@
 # planos2md
 
-**Convierte PDFs de ingeniería civil a Markdown compacto, para que Claude los lea con menos tokens y sin perder lo importante.**
+**English** · [Español](README.es.md)
 
-Funciona con planos (estructurales, viales, hidráulicos…), memorias de cálculo, especificaciones e informes, en cualquier idioma. Todo se procesa **en tu computadora**: ningún archivo se envía a internet.
+**Converts civil engineering PDFs into compact Markdown, so Claude can read them with fewer tokens without losing what matters.**
 
-## Qué hace
+It works with drawings (structural, roads, hydraulic…), calculation reports, specifications and reports, in any language. Everything is processed **on your computer**: no file is sent to the internet.
 
-- **Planos:** reconstruye el cajetín (lámina, título, proyecto, escala, revisiones), las notas, las tablas (cuadros de armado, emisiones) y resume etiquetas y cotas. Las hojas leídas por OCR quedan marcadas.
-- **Documentos:** texto limpio con sus tablas, sin encabezados ni pies de página repetidos.
-- **Escaneos y planos con textos SHX:** los lee con OCR (Tesseract), en español e inglés.
-- **Juegos de planos:** lo que se repite en todas las láminas aparece una sola vez.
-- **Recortes:** si Claude necesita ver el dibujo, recorta solo esa zona (unos 1.500 tokens), legible aunque la hoja sea de gran formato.
-- **Claude Code:** trae una skill y un agente que hacen todo esto solos cuando pides leer un PDF técnico.
+## What it does
 
-## Inicio rápido
+- **Drawings:** rebuilds the title block (sheet, title, project, scale, revisions), the notes and the tables (rebar schedules, issue logs), and summarizes labels and dimensions. Sheets read with OCR are marked.
+- **Documents:** clean text with its tables, without repeated headers and footers.
+- **Scans and drawings with SHX texts:** reads them with OCR (Tesseract), in English and Spanish.
+- **Drawing sets:** whatever repeats on every sheet appears only once.
+- **Crops:** if Claude needs to see the drawing, it crops just that area (about 1,500 tokens), readable even on large-format sheets.
+- **Claude Code:** includes a skill and an agent that do all of this on their own when you ask Claude to read a technical PDF.
+- **English and Spanish:** the window, the console and the generated `.md` work in either language (English by default).
 
-1. Instala **Python 3.13** desde [python.org](https://www.python.org) y marca «Add python.exe to PATH».
-2. Haz doble clic en **`instalar.bat`**, en esta carpeta.
-3. Clic derecho en un PDF → **Enviar a → PDF a Markdown**. El `.md` queda junto al PDF.
+## Quick start
 
-Para usarlo con Claude, abre Claude Code en esta carpeta y pide, por ejemplo: *«Revisa C:\Obras\Puente\estructuras.pdf y dime el f'c de las losas»*.
+1. Install **Python 3.13** from [python.org](https://www.python.org) and check "Add python.exe to PATH".
+2. Double-click **`instalar.bat`** in this folder.
+3. Right-click a PDF → **Send to → PDF to Markdown**. The `.md` is saved next to the PDF.
 
-## Documentación
+To use it with Claude, open Claude Code in this folder and ask, for example: *"Review C:\Jobs\Bridge\structural.pdf and tell me the f'c of the slabs."*
 
-| Guía | Contenido |
+## Documentation
+
+| Guide | Contents |
 |---|---|
-| [docs/INSTALACION.md](docs/INSTALACION.md) | Requisitos, instalación en cada computadora, cómo llevar el proyecto a otra PC, OCR, actualizar, desinstalar y solución de problemas. |
-| [docs/USO.md](docs/USO.md) | La ventana, «Enviar a», la consola, los recortes, Claude Code y cómo leer el `.md` generado. |
-| [docs/DESARROLLO.md](docs/DESARROLLO.md) | Arquitectura, decisiones técnicas, pruebas y cómo mantener el proyecto. |
+| [docs/INSTALL.md](docs/INSTALL.md) | Requirements, installing on each computer, moving the project to another PC, OCR, updating, uninstalling and troubleshooting. |
+| [docs/USAGE.md](docs/USAGE.md) | The window, "Send to", the console, crops, Claude Code and how to read the generated `.md`. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Architecture, technical decisions, tests and how to maintain the project. |
 
-## Qué hay en esta carpeta
+The guides are also available in Spanish: [INSTALACION.md](docs/INSTALACION.md), [USO.md](docs/USO.md) and [DESARROLLO.md](docs/DESARROLLO.md).
+
+## What's in this folder
 
 ```
 planos2md/
-├── instalar.bat / desinstalar.bat   Instalar en esta PC / quitar los accesos de Windows
-├── empaquetar.bat                   Crea un .zip para llevar el proyecto a otra PC
-├── .claude/                         Skill y agente de Claude Code (viajan con el proyecto)
-├── CLAUDE.md                        Instrucciones del proyecto para Claude Code
-├── ocr/tessdata/                    Idiomas del OCR (español, inglés)
-├── planos2md/                       Código del programa
-├── tests/                           Pruebas automáticas
-├── docs/                            Documentación
-├── requisitos-probados.txt          Versiones exactas con las que se probó
-└── pyproject.toml                   Definición del paquete de Python
+├── instalar.bat / desinstalar.bat   Install on this PC / remove the Windows shortcuts
+├── empaquetar.bat                   Creates a .zip to take the project to another PC
+├── idioma.ps1                       Language of the Windows scripts (English or Spanish)
+├── .claude/                         Claude Code skill and agent (they travel with the project)
+├── CLAUDE.md                        Project instructions for Claude Code
+├── ocr/tessdata/                    OCR languages (Spanish, English)
+├── planos2md/                       Program code
+├── tests/                           Automated tests
+├── docs/                            Documentation
+├── requisitos-probados.txt          Exact versions it was tested with
+└── pyproject.toml                   Python package definition
 ```
 
-Carpetas que se generan en cada computadora y **no** se copian: `.venv` (entorno de Python) y `pruebas_reales` (conversiones de planos de clientes).
+Folders created on each computer that are **not** copied: `.venv` (Python environment) and `pruebas_reales` (conversions of client drawings).
 
-## Licencias de terceros
+The program's code, its comments and file names are in Spanish; the interface and this documentation are in English and Spanish.
 
-Usa [MarkItDown](https://github.com/microsoft/markitdown) (MIT), [PyMuPDF](https://pymupdf.readthedocs.io) (AGPL-3.0 o licencia comercial de Artifex), [Tesseract](https://github.com/tesseract-ocr/tesseract) y sus modelos de idioma (Apache-2.0), [rich](https://github.com/Textualize/rich) (MIT) y [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2) (MIT). Antes de distribuir planos2md fuera de tu organización, revisa la licencia AGPL de PyMuPDF.
+## Third-party licenses
+
+It uses [MarkItDown](https://github.com/microsoft/markitdown) (MIT), [PyMuPDF](https://pymupdf.readthedocs.io) (AGPL-3.0 or a commercial license from Artifex), [Tesseract](https://github.com/tesseract-ocr/tesseract) and its language models (Apache-2.0), [rich](https://github.com/Textualize/rich) (MIT) and [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2) (MIT). Before distributing planos2md outside your organization, review PyMuPDF's AGPL license.

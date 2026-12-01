@@ -1,6 +1,7 @@
 """Interfaz de línea de comandos: planos2md ARCHIVO_O_CARPETA [...]
 
-En inglés o español: `--idioma`, la variable PLANOS2MD_LANG o el idioma elegido en la ventana
+Cada opción tiene nombre en español y en inglés (`--salida` / `--output`); los dos funcionan siempre.
+En inglés o español: `--idioma` (`--language`), la variable PLANOS2MD_LANG o el idioma elegido en la ventana
 (ver `i18n.elegir_idioma`). El `.md` generado tiene su propio idioma: `--idioma-md`, la variable
 PLANOS2MD_MD_LANG o el elegido en la ventana (ver `i18n.elegir_idioma_md`).
 """
@@ -20,21 +21,38 @@ from planos2md.lote import Resumen, buscar_trabajos, cerrar_lote, convertir_trab
 from planos2md.optimizador import estimar_tokens, tokens_de_caracteres
 
 
+# `--modo` acepta también los valores en inglés.
+MODOS = {"auto": "auto", "documento": "documento", "plano": "plano", "document": "documento", "drawing": "plano"}
+
+
+def _modo(valor: str) -> str:
+    return MODOS.get(valor.lower(), valor)
+
+
 def _argumentos(argv: list[str]) -> argparse.Namespace:
+    op = i18n.opcion
     parser = i18n.crear_parser(prog="planos2md", description=t("cli.descripcion"), epilog=t("cli.ejemplos"))
     parser.add_argument("entradas", nargs="+", type=Path, metavar=t("cli.metavar_entradas"), help=t("cli.ayuda_entradas"))
-    parser.add_argument("-o", "--salida", type=Path, metavar=t("cli.metavar_carpeta"), help=t("cli.ayuda_salida"))
-    parser.add_argument("--modo", choices=["auto", "documento", "plano"], default="auto", help=t("cli.ayuda_modo"))
-    parser.add_argument("--paginas", metavar=t("cli.metavar_rango"), help=t("cli.ayuda_paginas"))
+    parser.add_argument(
+        "-o", *op("--salida", "--output"), dest="salida", type=Path, metavar=t("cli.metavar_carpeta"),
+        help=t("cli.ayuda_salida"),
+    )
+    parser.add_argument(
+        *op("--modo", "--mode"), dest="modo", type=_modo, choices=["auto", "documento", "plano"], default="auto",
+        metavar="{" + t("cli.valores_modo") + "}", help=t("cli.ayuda_modo"),
+    )
+    parser.add_argument(*op("--paginas", "--pages"), dest="paginas", metavar=t("cli.metavar_rango"), help=t("cli.ayuda_paginas"))
     parser.add_argument(
         "--ocr",
         metavar=t("cli.metavar_idiomas"),
         default=ocr.IDIOMAS_POR_DEFECTO,
         help=t("cli.ayuda_ocr", defecto=ocr.IDIOMAS_POR_DEFECTO),
     )
-    parser.add_argument("--sin-ocr", action="store_true", help=t("cli.ayuda_sin_ocr"))
+    parser.add_argument(*op("--sin-ocr", "--no-ocr"), dest="sin_ocr", action="store_true", help=t("cli.ayuda_sin_ocr"))
     parser.add_argument("--dpi", type=int, default=ocr.DPI_POR_DEFECTO, help=t("cli.ayuda_dpi", defecto=ocr.DPI_POR_DEFECTO))
-    parser.add_argument("--solo-nuevos", action="store_true", help=t("cli.ayuda_solo_nuevos"))
+    parser.add_argument(
+        *op("--solo-nuevos", "--only-new"), dest="solo_nuevos", action="store_true", help=t("cli.ayuda_solo_nuevos")
+    )
     i18n.agregar_opcion_idioma(parser)
     i18n.agregar_opcion_idioma_md(parser)
     parser.add_argument("--version", action="version", version=f"planos2md {__version__}", help=t("argparse.version"))
