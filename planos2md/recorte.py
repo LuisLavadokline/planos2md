@@ -8,9 +8,10 @@ nada, y un recorte chico sí, por unos 1.000–1.600 tokens.
 Uso:  planos2md-recorte PLANO.pdf --pagina 9 --buscar "STAIR A"
       planos2md-recorte PLANO.pdf --pagina 9 --zona B2
       planos2md-recorte PLANO.pdf --pagina 9 --zona cajetin
+
+Los mensajes salen en el idioma de la consola (`--idioma`, PLANOS2MD_LANG o el de la ventana).
 """
 
-import argparse
 import re
 import sys
 import tempfile
@@ -19,7 +20,8 @@ from pathlib import Path
 
 import pymupdf
 
-from planos2md import ruta_plano
+from planos2md import i18n, ruta_plano
+from planos2md.i18n import Mensaje, t
 from planos2md.modelo import ErrorConversion
 
 # Claude reduce las imágenes a ~1568 px por lado y ~1,15 megapíxeles: más no se aprovecha.
@@ -48,9 +50,9 @@ def _abrir(pdf: Path) -> pymupdf.Document:
     try:
         doc = pymupdf.open(pdf)
     except Exception as exc:
-        raise ErrorConversion(f"No se pudo abrir «{pdf.name}».") from exc
+        raise ErrorConversion(Mensaje("recorte.no_abre", nombre=pdf.name)) from exc
     if doc.needs_pass:
-        raise ErrorConversion(f"«{pdf.name}» está protegido con contraseña.")
+        raise ErrorConversion(Mensaje("recorte.contrasena", nombre=pdf.name))
     return doc
 
 
@@ -64,22 +66,19 @@ def rect_de_zona(page: pymupdf.Page, zona: str) -> pymupdf.Rect:
         fila = int(celda[2]) - 1
         paso_x, paso_y = ancho / len(COLUMNAS), alto / FILAS
         return pymupdf.Rect(col * paso_x, fila * paso_y, (col + 1) * paso_x, (fila + 1) * paso_y)
-    if texto.lower() in ("cajetin", "cajetín", "rotulo", "rótulo", "title"):
+    if texto.lower() in ("cajetin", "cajetín", "rotulo", "rótulo", "title", "titleblock", "title-block"):
         cajetin = ruta_plano.detectar_cajetin(ruta_plano.extraer_lineas(page), ancho, alto)
         if cajetin.caja is None:
-            raise ErrorConversion("No se encontró el cajetín en esta página; prueba con una zona como D3.")
+            raise ErrorConversion(Mensaje("recorte.sin_cajetin"))
         # La caja del cajetín empieza en la primera etiqueta; se sube un poco para incluir el título del proyecto.
         return pymupdf.Rect(cajetin.caja.x0, max(0, cajetin.caja.y0 - 0.05 * alto), ancho, alto)
     fracciones = re.fullmatch(r"\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*", texto)
     if fracciones:
         x0, y0, x1, y1 = (float(v) for v in fracciones.groups())
         if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
-            raise ErrorConversion("Las fracciones van de 0 a 1 y en orden: x0,y0,x1,y1 (p. ej. 0.5,0,1,0.5).")
+            raise ErrorConversion(Mensaje("recorte.fracciones"))
         return pymupdf.Rect(x0 * ancho, y0 * alto, x1 * ancho, y1 * alto)
-    raise ErrorConversion(
-        f"Zona no válida: «{zona}». Usa una celda de A1 a D3 (columnas A-D de izquierda a derecha, "
-        "filas 1-3 de arriba abajo), «cajetin» o fracciones x0,y0,x1,y1."
-    )
+    raise ErrorConversion(Mensaje("recorte.zona_invalida", zona=zona))
 
 
 def rects_de_busqueda(page: pymupdf.Page, texto: str, margen: float) -> list[pymupdf.Rect]:
@@ -127,28 +126,31 @@ def recortar(
     Con `buscar` y sin `pagina` busca en todo el PDF. Con `zona` hace falta `pagina`.
     """
     if (zona is None) == (buscar is None):
-        raise ErrorConversion("Indica una zona (--zona) o un texto a buscar (--buscar), uno de los dos.")
+        raise ErrorConversion(Mensaje("recorte.zona_o_buscar"))
     salida = salida or Path(tempfile.gettempdir()) / "planos2md" / "recortes"
     salida.mkdir(parents=True, exist_ok=True)
     doc = _abrir(pdf)
     try:
         if pagina is not None and not 1 <= pagina <= doc.page_count:
-            raise ErrorConversion(f"La página {pagina} no existe: «{pdf.name}» tiene {doc.page_count}.")
+            raise ErrorConversion(
+                Mensaje("recorte.pagina_no_existe", pagina=pagina, nombre=pdf.name, total=doc.page_count)
+            )
         if zona is not None:
             if pagina is None:
-                raise ErrorConversion("Para recortar una zona indica la página (--pagina).")
-            pedidos = [(pagina, rect_de_zona(doc[pagina - 1], zona), f"zona {zona}")]
+                raise ErrorConversion(Mensaje("recorte.falta_pagina"))
+            pedidos = [(pagina, rect_de_zona(doc[pagina - 1], zona), t("recorte.desc_zona", zona=zona))]
         else:
             paginas = [pagina] if pagina is not None else range(1, doc.page_count + 1)
             pedidos = []
             for numero in paginas:
                 for rect in rects_de_busqueda(doc[numero - 1], buscar, margen):
-                    pedidos.append((numero, rect, f"«{buscar}»"))
+                    pedidos.append((numero, rect, t("recorte.desc_texto", texto=buscar)))
                 if len(pedidos) >= MAX_HALLAZGOS:
                     break
             if not pedidos:
-                donde = f"la página {pagina}" if pagina is not None else "el PDF"
-                raise ErrorConversion(f"No se encontró «{buscar}» en {donde}.")
+                if pagina is not None:
+                    raise ErrorConversion(Mensaje("recorte.no_encontrado_pagina", texto=buscar, pagina=pagina))
+                raise ErrorConversion(Mensaje("recorte.no_encontrado_pdf", texto=buscar))
         recortes = []
         for k, (numero, rect, descripcion) in enumerate(pedidos[:MAX_HALLAZGOS], start=1):
             etiqueta = _nombre(zona if zona is not None else buscar)
@@ -161,26 +163,22 @@ def recortar(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="planos2md-recorte",
-        description="Recorta una zona de un plano PDF como imagen PNG, para ver la geometría que el Markdown no trae.",
-        epilog=(
-            "Ejemplos:\n"
-            '  planos2md-recorte planos.pdf --pagina 9 --buscar "STAIR A"\n'
-            "  planos2md-recorte planos.pdf --pagina 9 --zona B2\n"
-            "  planos2md-recorte planos.pdf --pagina 9 --zona cajetin\n"
-            "Cuadrícula de zonas: columnas A-D de izquierda a derecha, filas 1-3 de arriba abajo."
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+    argv = sys.argv[1:] if argv is None else argv
+    i18n.preparar_consola(argv)
+    parser = i18n.crear_parser(
+        prog="planos2md-recorte", description=t("recorte.descripcion"), epilog=t("recorte.ejemplos")
     )
-    parser.add_argument("pdf", type=Path)
-    parser.add_argument("--pagina", type=int, help="número de página (como en «## Página N» del .md)")
+    parser.add_argument("pdf", type=Path, metavar="PDF")
+    parser.add_argument("--pagina", type=int, metavar="N", help=t("recorte.ayuda_pagina"))
     grupo = parser.add_mutually_exclusive_group(required=True)
-    grupo.add_argument("--zona", help='celda A1…D3, "cajetin" o fracciones "x0,y0,x1,y1"')
-    grupo.add_argument("--buscar", metavar="TEXTO", help="recorta alrededor de cada aparición del texto (máx. 6)")
-    parser.add_argument("--margen", type=float, default=0.08, help="margen alrededor del texto buscado, en fracción del lado corto de la hoja (por defecto 0.08)")
-    parser.add_argument("--max-px", type=int, default=MAX_PIXELES, help=f"lado mayor de la imagen en píxeles (por defecto {MAX_PIXELES})")
-    parser.add_argument("--salida", type=Path, help="carpeta para las imágenes (por defecto, la carpeta temporal)")
+    grupo.add_argument("--zona", metavar=t("recorte.metavar_zona"), help=t("recorte.ayuda_zona"))
+    grupo.add_argument(
+        "--buscar", metavar=t("recorte.metavar_texto"), help=t("recorte.ayuda_buscar", maximo=MAX_HALLAZGOS)
+    )
+    parser.add_argument("--margen", type=float, default=0.08, metavar=t("recorte.metavar_margen"), help=t("recorte.ayuda_margen", defecto=0.08))
+    parser.add_argument("--max-px", type=int, default=MAX_PIXELES, metavar="PX", help=t("recorte.ayuda_max_px", defecto=MAX_PIXELES))
+    parser.add_argument("--salida", type=Path, metavar=t("cli.metavar_carpeta"), help=t("recorte.ayuda_salida"))
+    i18n.agregar_opcion_idioma(parser)
     args = parser.parse_args(argv)
     try:
         recortes = recortar(args.pdf, args.pagina, args.zona, args.buscar, args.margen, args.max_px, args.salida)
@@ -188,7 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     for r in recortes:
-        print(f"{r.archivo}\tpágina {r.pagina}\t{r.ancho_px}×{r.alto_px} px\t≈{r.tokens} tokens\t{r.descripcion}")
+        pagina = t("recorte.pagina", pagina=r.pagina)
+        print(f"{r.archivo}\t{pagina}\t{r.ancho_px}×{r.alto_px} px\t≈{r.tokens} tokens\t{r.descripcion}")
     return 0
 
 

@@ -61,9 +61,19 @@ En la carpeta del proyecto:
 | `--ocr spa+eng+por` | Idiomas del OCR (deben estar en `ocr\tessdata`). |
 | `--sin-ocr` | No aplica OCR: más rápido; las páginas sin texto quedan con un aviso. |
 | `--dpi 400` | Más resolución para el OCR, si hay textos muy chicos (por defecto, 300). |
+| `--idioma en` / `--idioma es` | Idioma de los mensajes (ver abajo). |
 | `--version` | Muestra la versión. |
 
 Al terminar muestra una tabla con páginas, contenido, tokens del texto bruto frente a los del Markdown, y avisos. El código de salida es 0 si todo salió bien y 1 si hubo errores.
+
+**Idioma de los mensajes.** La consola (`planos2md` y `planos2md-recorte`) habla inglés o español, y lo decide en este orden:
+
+1. `--idioma es` (o `en`) en el comando.
+2. La variable de entorno `PLANOS2MD_LANG` (`es`, `en`; también acepta `es_ES` o `es-MX`). Por ejemplo, en PowerShell: `$env:PLANOS2MD_LANG = "es"`.
+3. El idioma elegido en la ventana.
+4. Si no hay nada de lo anterior, inglés.
+
+Los nombres de las opciones (`--salida`, `--solo-nuevos`…) son los mismos en los dos idiomas, y el `.md` generado sigue en español. Los mensajes de error propios de argparse (p. ej. cuando falta un argumento) salen siempre en inglés.
 
 ## 4. Con Claude Code
 
@@ -152,7 +162,7 @@ El `.md` trae el texto, no el dibujo. Para ver una zona de un plano:
 | Opción | Efecto |
 |---|---|
 | `--buscar TEXTO` | Recorta alrededor de cada aparición del texto (máximo 6). Sin `--pagina`, busca en todo el PDF. |
-| `--zona` | `A1`…`D3` (cuadrícula de 4 columnas A–D de izquierda a derecha, y 3 filas 1–3 de arriba abajo), `cajetin`, o fracciones `x0,y0,x1,y1` (p. ej. `0.5,0.6,1,1`). |
+| `--zona` | `A1`…`D3` (cuadrícula de 4 columnas A–D de izquierda a derecha, y 3 filas 1–3 de arriba abajo), `cajetin` (o `titleblock`), o fracciones `x0,y0,x1,y1` (p. ej. `0.5,0.6,1,1`). |
 | `--margen 0.25` | Más contexto alrededor del texto buscado (por defecto 0.08 del lado corto de la hoja). Útil para que entren las burbujas de los ejes. |
 | `--max-px 1568` | Lado mayor de la imagen. |
 | `--salida CARPETA` | Dónde guardar los PNG (por defecto, `%TEMP%\planos2md\recortes`). |

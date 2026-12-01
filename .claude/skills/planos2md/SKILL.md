@@ -22,7 +22,7 @@ Leer el PDF con Read cuesta tokens de imagen en cada página, y en un plano de g
 ./.venv/Scripts/planos2md.exe "<ruta del PDF o de la carpeta>" --solo-nuevos
 ```
 
-- El `.md` queda junto al PDF con el mismo nombre (`planos.pdf` → `planos.md`). Si ya estaba al día, la salida dice `Sin cambios: <ruta del .md>` y no se reconvierte; si no, muestra una tabla con el resultado.
+- El `.md` queda junto al PDF con el mismo nombre (`planos.pdf` → `planos.md`). Si ya estaba al día, la salida dice `Unchanged: <ruta del .md>` (o `Sin cambios:` si la consola está en español) y no se reconvierte; si no, muestra una tabla con el resultado.
 - Con una carpeta se crea además `INDICE.md`: léelo primero y abre solo los `.md` que hagan falta.
 - Tarda unos 4 s por lámina (más con OCR). Si el PDF tiene muchas láminas y el usuario pregunta por algunas, usa `--paginas 3-5,9`; si igual va a tardar más de 2 minutos, ejecútalo en segundo plano.
 - Otras opciones: `--modo documento|plano` si la detección automática se equivoca; `--sin-ocr` para ir más rápido.
