@@ -81,6 +81,7 @@ def quitar_repetidos(paginas: list[str]) -> tuple[list[str], list[str]]:
 # Datos comunes a varias láminas de un mismo juego de planos
 # --------------------------------------------------------------------------- #
 
+# Fila de títulos de la tabla de campos del cajetín; depende del idioma del .md ("| Field | Value |").
 _CABECERA_CAMPOS = "| Campo | Valor |"
 
 
@@ -88,8 +89,8 @@ def _trozos(markdown: str) -> list[str]:
     return [t for t in markdown.split("\n\n") if t.strip()]
 
 
-def _filas_campos(trozo: str) -> list[str]:
-    return trozo.splitlines()[2:] if trozo.startswith(_CABECERA_CAMPOS) else []
+def _filas_campos(trozo: str, cabecera: str) -> list[str]:
+    return trozo.splitlines()[2:] if trozo.startswith(cabecera) else []
 
 
 def _quitar_titulos_vacios(trozos: list[str]) -> list[str]:
@@ -103,12 +104,13 @@ def _quitar_titulos_vacios(trozos: list[str]) -> list[str]:
     return salida
 
 
-def extraer_comunes(paginas: list[str]) -> tuple[list[str], str]:
+def extraer_comunes(paginas: list[str], cabecera: str = _CABECERA_CAMPOS) -> tuple[list[str], str]:
     """Saca de cada lámina lo que se repite en casi todas (rótulo, consultores, notas fijas).
 
     En un juego de planos el cajetín y sus textos se repiten idénticos en cada
     hoja; se dejan una sola vez. Se trabaja por párrafo y, en la tabla de campos
-    del cajetín, por fila. Devuelve las páginas sin lo común y el bloque común.
+    del cajetín (la que empieza con `cabecera`), por fila. Devuelve las páginas sin lo
+    común y el bloque común.
     """
     if len(paginas) < 3:
         return paginas, ""
@@ -117,8 +119,8 @@ def extraer_comunes(paginas: list[str]) -> tuple[list[str], str]:
     for pagina in paginas:
         claves: set[str] = set()
         for trozo in _trozos(pagina):
-            if trozo.startswith(_CABECERA_CAMPOS):
-                claves.update(_filas_campos(trozo))
+            if trozo.startswith(cabecera):
+                claves.update(_filas_campos(trozo, cabecera))
             elif not trozo.startswith("#"):
                 claves.add(trozo)
         presencia.update(claves)
@@ -132,8 +134,8 @@ def extraer_comunes(paginas: list[str]) -> tuple[list[str], str]:
     for pagina in paginas:
         quedan = []
         for trozo in _trozos(pagina):
-            if trozo.startswith(_CABECERA_CAMPOS):
-                filas = _filas_campos(trozo)
+            if trozo.startswith(cabecera):
+                filas = _filas_campos(trozo, cabecera)
                 filas_comunes += [f for f in filas if f in comunes and f not in filas_comunes]
                 propias = [f for f in filas if f not in comunes]
                 if propias:
@@ -147,7 +149,7 @@ def extraer_comunes(paginas: list[str]) -> tuple[list[str], str]:
 
     bloque = []
     if filas_comunes:
-        bloque.append("\n".join([_CABECERA_CAMPOS, "|---|---|", *filas_comunes]))
+        bloque.append("\n".join([cabecera, "|---|---|", *filas_comunes]))
     bloque += trozos_comunes
     return limpias, "\n\n".join(bloque)
 

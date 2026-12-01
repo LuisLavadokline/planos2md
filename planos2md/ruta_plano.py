@@ -14,6 +14,9 @@ from dataclasses import dataclass, field
 
 import pymupdf
 
+from planos2md import i18n
+from planos2md.i18n import traducir
+
 MAX_VALORES_LISTADOS = 400
 
 
@@ -44,6 +47,7 @@ class Cajetin:
     campos: list[tuple[str, str]] = field(default_factory=list)
     tablas: list[str] = field(default_factory=list)  # tablas de texto (emisiones, revisiones)
     otros: list[str] = field(default_factory=list)  # bloques de Markdown sin etiqueta
+    sueltos: list[str] = field(default_factory=list)  # textos cortos sueltos del rótulo
     titulo: tuple[str, float] | None = None  # título sin etiqueta y su altura en la hoja
     caja: pymupdf.Rect | None = None
 
@@ -349,7 +353,7 @@ def detectar_cajetin(lineas: list[Linea], ancho: float, alto: float) -> Cajetin:
         else:
             cajetin.otros.append(_bloque_markdown(grupo))
     if sueltos:
-        cajetin.otros.append("Otros textos: " + " · ".join(sueltos))
+        cajetin.sueltos = sueltos
     return cajetin
 
 
@@ -609,7 +613,7 @@ def _bloque_markdown(grupo: list[Linea]) -> str:
     return "\n".join(salida)
 
 
-def _lista_con_conteo(conteo: Counter[str], ordenar_por_frecuencia: bool) -> str:
+def _lista_con_conteo(conteo: Counter[str], ordenar_por_frecuencia: bool, idioma: str) -> str:
     if ordenar_por_frecuencia:
         items = sorted(conteo.items(), key=lambda kv: (-kv[1], kv[0]))
     else:
@@ -617,7 +621,7 @@ def _lista_con_conteo(conteo: Counter[str], ordenar_por_frecuencia: bool) -> str
     partes = [f"{v} (×{n})" if n > 1 else v for v, n in items[:MAX_VALORES_LISTADOS]]
     texto = " · ".join(partes)
     if len(items) > MAX_VALORES_LISTADOS:
-        texto += f" · … (+{len(items) - MAX_VALORES_LISTADOS} valores más)"
+        texto += f" · … ({traducir('md.valores_mas', idioma, {'n': len(items) - MAX_VALORES_LISTADOS})})"
     return texto
 
 
@@ -625,8 +629,23 @@ def _lista_con_conteo(conteo: Counter[str], ordenar_por_frecuencia: bool) -> str
 # Página completa
 # --------------------------------------------------------------------------- #
 
-def convertir_pagina(page: pymupdf.Page, textpage: pymupdf.TextPage | None = None) -> ResultadoPlano:
-    """`textpage` permite pasar el texto obtenido por OCR en vez del texto del PDF."""
+def cabecera_campos(idioma: str) -> str:
+    """La fila de títulos de la tabla de campos del cajetín: "| Field | Value |"."""
+    return f"| {traducir('md.campo', idioma)} | {traducir('md.valor', idioma)} |"
+
+
+def convertir_pagina(
+    page: pymupdf.Page, textpage: pymupdf.TextPage | None = None, idioma: str | None = None
+) -> ResultadoPlano:
+    """`textpage` permite pasar el texto obtenido por OCR en vez del texto del PDF.
+
+    `idioma` es el de los títulos de sección del .md (por defecto, `i18n.idioma_md()`).
+    """
+    idioma = idioma or i18n.idioma_md()
+
+    def tr(clave: str, **datos) -> str:
+        return traducir(clave, idioma, datos)
+
     ancho, alto = page.rect.width, page.rect.height
     # find_tables ya trabaja con la hoja tal como se ve, igual que Linea.caja.
     # Las tablas van primero para que sus celdas no se tomen como campos del cajetín.
@@ -682,30 +701,33 @@ def convertir_pagina(page: pymupdf.Page, textpage: pymupdf.TextPage | None = Non
     secciones: list[str] = []
     campos = list(cajetin.campos)
     if cajetin.titulo is not None:
-        campos.append(("Título", cajetin.titulo[0]))
-    if campos or cajetin.otros or cajetin.tablas or tablas_cajetin:
-        partes = ["### Cajetín"]
+        campos.append((tr("md.titulo"), cajetin.titulo[0]))
+    if campos or cajetin.otros or cajetin.sueltos or cajetin.tablas or tablas_cajetin:
+        partes = [f"### {tr('md.cajetin')}"]
         if campos:
-            partes.append(tabla_markdown([["Campo", "Valor"], *[[e, v] for e, v in campos]]))
+            partes.append(tabla_markdown([[tr("md.campo"), tr("md.valor")], *[[e, v] for e, v in campos]]))
         # Cada bloque por separado, para que los que se repiten en todas las
         # láminas (consultores, certificaciones) pasen a la sección común.
         partes += cajetin.tablas + tablas_cajetin + cajetin.otros
+        if cajetin.sueltos:
+            partes.append(tr("md.otros_textos", textos=" · ".join(cajetin.sueltos)))
         secciones.append("\n\n".join(partes))
     if titulos_vista:
-        secciones.append("### Títulos de vistas\n\n" + "\n".join(f"- {t}" for t in dict.fromkeys(titulos_vista)))
+        secciones.append(f"### {tr('md.titulos_vistas')}\n\n" + "\n".join(f"- {t}" for t in dict.fromkeys(titulos_vista)))
     if bloques:
         textos = [f"{b} (×{n})" if n > 1 else b for b, n in bloques.items()]
-        secciones.append("### Notas y textos\n\n" + "\n\n".join(textos))
+        secciones.append(f"### {tr('md.notas')}\n\n" + "\n\n".join(textos))
     if tablas_plano:
-        secciones.append("### Tablas\n\n" + "\n\n".join(tablas_plano))
+        secciones.append(f"### {tr('md.tablas')}\n\n" + "\n\n".join(tablas_plano))
     if etiquetas:
         secciones.append(
-            f"### Etiquetas ({len(etiquetas)} distintas)\n\n" + _lista_con_conteo(etiquetas, ordenar_por_frecuencia=True)
+            f"### {tr('md.etiquetas', distintas=len(etiquetas))}\n\n"
+            + _lista_con_conteo(etiquetas, ordenar_por_frecuencia=True, idioma=idioma)
         )
     if cotas:
         secciones.append(
-            f"### Cotas y valores ({sum(cotas.values())} en total, {len(cotas)} distintos)\n\n"
-            + _lista_con_conteo(cotas, ordenar_por_frecuencia=False)
+            f"### {tr('md.cotas', total=sum(cotas.values()), distintos=len(cotas))}\n\n"
+            + _lista_con_conteo(cotas, ordenar_por_frecuencia=False, idioma=idioma)
         )
 
     return ResultadoPlano(markdown="\n\n".join(secciones), titulo=titulo_desde_cajetin(cajetin))

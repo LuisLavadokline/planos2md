@@ -20,6 +20,7 @@ TEXTOS = {
     "opcion.junto": "next to each PDF",
     "opcion.otra_carpeta": "in another folder",
     "opcion.ocr": "Read scans and SHX drawings with OCR (slower)",
+    "opcion.idioma_md": "Language of the .md:",
     "ocr.buscando": "Looking for Tesseract…",
     "ocr.listo": "Tesseract ready ({idiomas})",
     "ocr.no_instalado": "Tesseract not installed: scans will be left with a warning",
@@ -86,6 +87,7 @@ TEXTOS = {
     "argparse.ayuda": "show this help and exit",
     "argparse.version": "show the version and exit",
     "argparse.idioma": "language of the messages: en (English) or es (Spanish); also with the {variable} variable",
+    "argparse.idioma_md": "language of the generated .md: en (English) or es (Spanish); also with the {variable} variable",
     # planos2md command
     "cli.descripcion": (
         "Converts civil engineering PDFs (calculation reports, specifications and drawings) "
@@ -131,7 +133,7 @@ TEXTOS = {
         "  planos2md-recorte drawings.pdf --pagina 9 --zona titleblock\n"
         "Zone grid: columns A-D from left to right, rows 1-3 from top to bottom."
     ),
-    "recorte.ayuda_pagina": "page number (as in “## Página N” in the .md)",
+    "recorte.ayuda_pagina": "page number (as in “## Page N” or “## Página N” in the .md)",
     "recorte.ayuda_zona": 'cell A1…D3, "titleblock" or fractions "x0,y0,x1,y1"',
     "recorte.metavar_texto": "TEXT",
     "recorte.metavar_zona": "ZONE",
@@ -165,4 +167,39 @@ TEXTOS = {
         "OCR languages {idiomas} are missing in {carpeta}. "
         "Download the .traineddata file from github.com/tesseract-ocr/tessdata_fast and copy it there."
     ),
+    # Generated .md (language chosen with --idioma-md or in the window, separate from the interface)
+    "md.pagina": "Page {numero}",
+    "md.formato_hoja": "Sheet size: {formato}",
+    "md.pagina_blanco": "_(blank page)_",
+    "md.aviso": "> **Warning:** {texto}",
+    "md.comun_titulo": "Common to all sheets",
+    "md.comun_nota": "_Data repeated on the sheets of this set; shown only once._",
+    "md.cajetin": "Title block",
+    "md.campo": "Field",
+    "md.valor": "Value",
+    "md.titulo": "Title",
+    "md.otros_textos": "Other texts: {textos}",
+    "md.titulos_vistas": "View titles",
+    "md.notas": "Notes and texts",
+    "md.tablas": "Tables",
+    "md.etiquetas": "Labels ({distintas} distinct)",
+    "md.cotas": "Dimensions and values ({total} total, {distintos} distinct)",
+    "md.valores_mas": "+{n} more values",
+    "md.yaml_fuente": "source",
+    "md.yaml_paginas": "pages",
+    "md.yaml_convertidas": "pages_converted",
+    "md.yaml_tipos": "types",
+    "md.yaml_planos": "drawings",
+    "md.yaml_omitidos": "omitted_headers_and_footers",
+    "md.yaml_advertencias": "warnings",
+    "md.yaml_generado": "generated",
+    "md.generado": "{fecha} with planos2md {version}",
+    "md.yaml_tipo_texto": "text",
+    "md.yaml_tipo_plano": "drawing",
+    "md.yaml_tipo_plano_sin_texto": "drawing_without_text",
+    "md.yaml_tipo_escaneado": "scanned",
+    "md.yaml_tipo_vacia": "blank",
+    "md.indice_titulo": "# Index of converted documents",
+    "md.indice_cabecera": "| Document | Pages | Content | Drawings | Tokens ≈ | Warnings |",
+    "md.indice_error": "Error: {detalle}",
 }

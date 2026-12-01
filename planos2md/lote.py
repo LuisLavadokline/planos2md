@@ -7,13 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from planos2md.conversor import IDIOMA_MARKDOWN, Modo, convertir_pdf
-from planos2md.i18n import Mensaje
+from planos2md import i18n
+from planos2md.conversor import Modo, convertir_pdf
+from planos2md.i18n import Mensaje, traducir
 from planos2md.modelo import ErrorConversion, ResultadoDocumento
 from planos2md.ocr import ConfigOCR
 from planos2md.optimizador import estimar_tokens
 
-NOMBRE_INDICE = "INDICE.md"
+# El índice del lote se llama según el idioma del .md.
+NOMBRES_INDICE = {"en": "INDEX.md", "es": "INDICE.md"}
 
 
 @dataclass
@@ -51,9 +53,26 @@ def buscar_trabajos(entradas: list[Path], salida: Path | None) -> tuple[list[Tra
     return trabajos, problemas
 
 
-def esta_al_dia(trabajo: Trabajo) -> bool:
-    """El .md existe y es posterior al PDF: no hace falta volver a convertir."""
-    return trabajo.destino.exists() and trabajo.destino.stat().st_mtime >= trabajo.pdf.stat().st_mtime
+def nombre_indice(idioma: str | None = None) -> str:
+    return NOMBRES_INDICE[idioma or i18n.idioma_md()]
+
+
+def idioma_de_md(ruta: Path) -> str | None:
+    """El idioma de un .md generado por planos2md, por la primera clave de su cabecera ("source:" o "fuente:")."""
+    try:
+        with ruta.open(encoding="utf-8") as archivo:
+            archivo.readline()  # ---
+            clave = archivo.readline().split(":", 1)[0]
+    except (OSError, UnicodeDecodeError):
+        return None
+    return next((codigo for codigo in i18n.IDIOMAS if traducir("md.yaml_fuente", codigo) == clave), None)
+
+
+def esta_al_dia(trabajo: Trabajo, idioma: str | None = None) -> bool:
+    """El .md existe, es posterior al PDF y está en el idioma pedido: no hace falta volver a convertir."""
+    if not trabajo.destino.exists() or trabajo.destino.stat().st_mtime < trabajo.pdf.stat().st_mtime:
+        return False
+    return idioma_de_md(trabajo.destino) in (idioma or i18n.idioma_md(), None)
 
 
 def convertir_trabajo(
@@ -62,12 +81,13 @@ def convertir_trabajo(
     paginas: str | None = None,
     config_ocr: ConfigOCR | None = None,
     al_avanzar: Callable[[int, int], None] | None = None,
+    idioma: str | None = None,
 ) -> Resumen:
     """Convierte un PDF y guarda su .md. Nunca lanza: los errores quedan en el resumen."""
     resumen = Resumen(trabajo)
     try:
         resumen.resultado = convertir_pdf(
-            trabajo.pdf, modo=modo, paginas=paginas, config_ocr=config_ocr, al_avanzar=al_avanzar
+            trabajo.pdf, modo=modo, paginas=paginas, config_ocr=config_ocr, al_avanzar=al_avanzar, idioma=idioma
         )
         trabajo.destino.parent.mkdir(parents=True, exist_ok=True)
         trabajo.destino.write_text(resumen.resultado.markdown, encoding="utf-8")
@@ -95,34 +115,32 @@ def carpeta_comun(rutas: list[Path]) -> Path:
     return comun
 
 
-def escribir_indice(carpeta: Path, resumenes: list[Resumen]) -> Path:
-    filas = [
-        "# Índice de documentos convertidos",
-        "",
-        "| Documento | Páginas | Contenido | Planos | Tokens ≈ | Avisos |",
-        "|---|---|---|---|---|---|",
-    ]
+def escribir_indice(carpeta: Path, resumenes: list[Resumen], idioma: str | None = None) -> Path:
+    """El índice del lote, en `idioma` (por defecto, el de los .md convertidos)."""
+    idioma = idioma or next((r.resultado.idioma for r in resumenes if r.resultado), None) or i18n.idioma_md()
+    filas = [traducir("md.indice_titulo", idioma), "", traducir("md.indice_cabecera", idioma), "|---|---|---|---|---|---|"]
     for r in resumenes:
         destino = r.trabajo.destino
         enlace = destino.relative_to(carpeta).as_posix() if destino.is_relative_to(carpeta) else destino.as_posix()
         if r.resultado is None:
-            filas.append(f"| {r.trabajo.pdf.name} | – | – | – | – | Error: {_en(r.error, IDIOMA_MARKDOWN)} |")
+            error = traducir("md.indice_error", idioma, {"detalle": _en(r.error, idioma)})
+            filas.append(f"| {r.trabajo.pdf.name} | – | – | – | – | {error} |")
             continue
         res = r.resultado
         planos = "; ".join(p.titulo for p in res.paginas if p.titulo) or "–"
         filas.append(
             f"| [{r.trabajo.pdf.name}]({enlace.replace(' ', '%20')}) | {res.total_paginas} | "
-            f"{tipos_texto(res, IDIOMA_MARKDOWN)} | {planos.replace('|', '/')} | {estimar_tokens(res.markdown):,} | "
-            f"{'; '.join(a.texto(IDIOMA_MARKDOWN) for a in res.advertencias) or '–'} |"
+            f"{tipos_texto(res, idioma)} | {planos.replace('|', '/')} | {estimar_tokens(res.markdown):,} | "
+            f"{'; '.join(a.texto(idioma) for a in res.advertencias) or '–'} |"
         )
-    indice = carpeta / NOMBRE_INDICE
+    indice = carpeta / nombre_indice(idioma)
     indice.write_text("\n".join(filas) + "\n", encoding="utf-8")
     return indice
 
 
-def cerrar_lote(resumenes: list[Resumen], salida: Path | None) -> Path | None:
-    """Escribe el INDICE.md cuando se convirtió más de un PDF. Devuelve su ruta."""
+def cerrar_lote(resumenes: list[Resumen], salida: Path | None, idioma: str | None = None) -> Path | None:
+    """Escribe el INDEX.md (o INDICE.md) cuando se convirtió más de un PDF. Devuelve su ruta."""
     if len(resumenes) < 2:
         return None
     carpeta = salida or carpeta_comun([r.trabajo.destino for r in resumenes])
-    return escribir_indice(carpeta, resumenes)
+    return escribir_indice(carpeta, resumenes, idioma)

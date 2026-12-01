@@ -20,6 +20,7 @@ TEXTOS = {
     "opcion.junto": "junto a cada PDF",
     "opcion.otra_carpeta": "en otra carpeta",
     "opcion.ocr": "Leer escaneos y planos SHX con OCR (más lento)",
+    "opcion.idioma_md": "Idioma del .md:",
     "ocr.buscando": "Buscando Tesseract…",
     "ocr.listo": "Tesseract listo ({idiomas})",
     "ocr.no_instalado": "Tesseract no instalado: los escaneos quedarán con un aviso",
@@ -86,6 +87,7 @@ TEXTOS = {
     "argparse.ayuda": "muestra esta ayuda y termina",
     "argparse.version": "muestra la versión y termina",
     "argparse.idioma": "idioma de los mensajes: en (inglés) o es (español); también con la variable {variable}",
+    "argparse.idioma_md": "idioma del .md generado: en (inglés) o es (español); también con la variable {variable}",
     # Comando planos2md
     "cli.descripcion": (
         "Convierte PDFs de ingeniería civil (memorias, especificaciones y planos) a Markdown compacto para Claude."
@@ -129,7 +131,7 @@ TEXTOS = {
         "  planos2md-recorte planos.pdf --pagina 9 --zona cajetin\n"
         "Cuadrícula de zonas: columnas A-D de izquierda a derecha, filas 1-3 de arriba abajo."
     ),
-    "recorte.ayuda_pagina": "número de página (como en «## Página N» del .md)",
+    "recorte.ayuda_pagina": "número de página (como en «## Página N» o «## Page N» del .md)",
     "recorte.ayuda_zona": 'celda A1…D3, "cajetin" o fracciones "x0,y0,x1,y1"',
     "recorte.metavar_texto": "TEXTO",
     "recorte.metavar_zona": "ZONA",
@@ -163,4 +165,39 @@ TEXTOS = {
         "Faltan los idiomas de OCR {idiomas} en {carpeta}. "
         "Descarga el archivo .traineddata de github.com/tesseract-ocr/tessdata_fast y cópialo ahí."
     ),
+    # .md generado (idioma elegido con --idioma-md o en la ventana, aparte del de la interfaz)
+    "md.pagina": "Página {numero}",
+    "md.formato_hoja": "Formato de hoja: {formato}",
+    "md.pagina_blanco": "_(página en blanco)_",
+    "md.aviso": "> **Aviso:** {texto}",
+    "md.comun_titulo": "Común a todas las láminas",
+    "md.comun_nota": "_Datos que se repiten en las láminas de este juego; se muestran una sola vez._",
+    "md.cajetin": "Cajetín",
+    "md.campo": "Campo",
+    "md.valor": "Valor",
+    "md.titulo": "Título",
+    "md.otros_textos": "Otros textos: {textos}",
+    "md.titulos_vistas": "Títulos de vistas",
+    "md.notas": "Notas y textos",
+    "md.tablas": "Tablas",
+    "md.etiquetas": "Etiquetas ({distintas} distintas)",
+    "md.cotas": "Cotas y valores ({total} en total, {distintos} distintos)",
+    "md.valores_mas": "+{n} valores más",
+    "md.yaml_fuente": "fuente",
+    "md.yaml_paginas": "paginas",
+    "md.yaml_convertidas": "paginas_convertidas",
+    "md.yaml_tipos": "tipos",
+    "md.yaml_planos": "planos",
+    "md.yaml_omitidos": "encabezados_y_pies_omitidos",
+    "md.yaml_advertencias": "advertencias",
+    "md.yaml_generado": "generado",
+    "md.generado": "{fecha} con planos2md {version}",
+    "md.yaml_tipo_texto": "texto",
+    "md.yaml_tipo_plano": "plano",
+    "md.yaml_tipo_plano_sin_texto": "plano_sin_texto",
+    "md.yaml_tipo_escaneado": "escaneado",
+    "md.yaml_tipo_vacia": "vacia",
+    "md.indice_titulo": "# Índice de documentos convertidos",
+    "md.indice_cabecera": "| Documento | Páginas | Contenido | Planos | Tokens ≈ | Avisos |",
+    "md.indice_error": "Error: {detalle}",
 }
