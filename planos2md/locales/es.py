@@ -103,6 +103,7 @@ TEXTOS = {
     "cli.metavar_rango": "RANGO",
     "cli.metavar_idiomas": "IDIOMAS",
     "cli.valores_modo": "auto,documento,plano",
+    "cli.modo_invalido": "modo no válido: «{valor}» (elige entre {opciones})",
     "cli.ayuda_entradas": "archivos PDF o carpetas (se recorren subcarpetas)",
     "cli.ayuda_salida": "carpeta donde guardar los .md (por defecto, junto a cada PDF)",
     "cli.ayuda_modo": (

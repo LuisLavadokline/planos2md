@@ -58,6 +58,7 @@ Each option also has a Spanish name: `-SinPreguntas`, `-SinAccesos`, `-SkillGlob
 1. On the original computer, double-click **`empaquetar.bat`**. It creates `dist\planos2md-YYYY-MM-DD.zip` (about 3 MB). The package **does not include**:
    - `.venv`: it does not work on another PC and the installer rebuilds it;
    - `pruebas_reales`: it holds conversions of client drawings;
+   - `.git`: the repository history;
    - the caches.
 2. Take the `.zip` to the other computer and unzip it.
 3. Install Python 3.13 and double-click `instalar.bat`.

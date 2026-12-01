@@ -26,7 +26,11 @@ MODOS = {"auto": "auto", "documento": "documento", "plano": "plano", "document":
 
 
 def _modo(valor: str) -> str:
-    return MODOS.get(valor.lower(), valor)
+    """El modo en español ("plano"); un valor desconocido da un error con los valores del idioma de la consola."""
+    if valor.lower() not in MODOS:
+        opciones = t("cli.valores_modo").replace(",", ", ")
+        raise argparse.ArgumentTypeError(t("cli.modo_invalido", valor=valor, opciones=opciones))
+    return MODOS[valor.lower()]
 
 
 def _argumentos(argv: list[str]) -> argparse.Namespace:
@@ -38,7 +42,7 @@ def _argumentos(argv: list[str]) -> argparse.Namespace:
         help=t("cli.ayuda_salida"),
     )
     parser.add_argument(
-        *op("--modo", "--mode"), dest="modo", type=_modo, choices=["auto", "documento", "plano"], default="auto",
+        *op("--modo", "--mode"), dest="modo", type=_modo, default="auto",
         metavar="{" + t("cli.valores_modo") + "}", help=t("cli.ayuda_modo"),
     )
     parser.add_argument(*op("--paginas", "--pages"), dest="paginas", metavar=t("cli.metavar_rango"), help=t("cli.ayuda_paginas"))

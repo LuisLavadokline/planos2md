@@ -104,6 +104,7 @@ TEXTOS = {
     "cli.metavar_rango": "RANGE",
     "cli.metavar_idiomas": "LANGUAGES",
     "cli.valores_modo": "auto,document,drawing",
+    "cli.modo_invalido": "invalid mode: “{valor}” (choose from {opciones})",
     "cli.ayuda_entradas": "PDF files or folders (subfolders included)",
     "cli.ayuda_salida": "folder to save the .md files in (default: next to each PDF)",
     "cli.ayuda_modo": (

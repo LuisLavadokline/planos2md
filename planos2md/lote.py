@@ -135,7 +135,24 @@ def escribir_indice(carpeta: Path, resumenes: list[Resumen], idioma: str | None 
         )
     indice = carpeta / nombre_indice(idioma)
     indice.write_text("\n".join(filas) + "\n", encoding="utf-8")
+    _quitar_indices_de_otro_idioma(carpeta, idioma)
     return indice
+
+
+def _quitar_indices_de_otro_idioma(carpeta: Path, idioma: str) -> None:
+    """Borra el índice del otro idioma (p. ej. un INDEX.md viejo al convertir en español), para que no quede
+    uno desactualizado al lado del nuevo. Solo si lo generó planos2md: se reconoce por su título."""
+    for codigo, nombre in NOMBRES_INDICE.items():
+        viejo = carpeta / nombre
+        if codigo == idioma or not viejo.is_file():
+            continue
+        try:
+            with viejo.open(encoding="utf-8") as archivo:
+                titulo = archivo.readline().rstrip("\n")
+            if titulo == traducir("md.indice_titulo", codigo):
+                viejo.unlink()
+        except (OSError, UnicodeDecodeError):
+            pass  # si no se puede leer o borrar, se deja como está
 
 
 def cerrar_lote(resumenes: list[Resumen], salida: Path | None, idioma: str | None = None) -> Path | None:

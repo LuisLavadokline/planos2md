@@ -1,6 +1,7 @@
 ﻿# Crea un .zip del proyecto para llevarlo a otra computadora.
 # Deja fuera lo que no sirve en otra PC o no debe compartirse:
-#   .venv (se rehace con instalar.bat), cachés, y pruebas_reales (conversiones de planos de clientes).
+#   .venv (se rehace con instalar.bat), cachés, .git (el historial del repositorio)
+#   y pruebas_reales (conversiones de planos de clientes).
 # El .zip queda en la carpeta "dist" dentro del proyecto.
 #
 # Uso: doble clic en empaquetar.bat
@@ -15,7 +16,7 @@ $Proyecto = $PSScriptRoot
 . (Join-Path $Proyecto "idioma.ps1")
 $Idioma = Elegir-Idioma $Idioma
 function M($en, $es) { if ($Idioma -eq "es") { return $es } return $en }
-$Excluir = @(".venv", ".pytest_cache", "dist", "pruebas_reales", "__pycache__", "planos2md.egg-info")
+$Excluir = @(".venv", ".git", ".pytest_cache", "dist", "pruebas_reales", "__pycache__", "planos2md.egg-info")
 
 $destino = Join-Path $Proyecto "dist"
 New-Item -ItemType Directory -Force -Path $destino | Out-Null

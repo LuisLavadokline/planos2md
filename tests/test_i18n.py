@@ -288,3 +288,19 @@ def test_recorte_con_opciones_en_ingles(pdfs, tmp_path, capsys):
     assert recorte.main([str(pdfs["plano"]), "--page", "1", "--zone", "titleblock", "--output", str(tmp_path)]) == 0
     assert "\tpage 1\t" in capsys.readouterr().out
     assert list(tmp_path.glob("*.png"))
+
+
+def test_al_cambiar_de_idioma_no_queda_el_indice_viejo(pdfs, tmp_path):
+    from planos2md.lote import buscar_trabajos, cerrar_lote, convertir_trabajo
+
+    trabajos, _ = buscar_trabajos([pdfs["memoria"], pdfs["plano"]], tmp_path)
+    for idioma in ("en", "es"):
+        resumenes = [convertir_trabajo(t, idioma=idioma) for t in trabajos]
+        indice = cerrar_lote(resumenes, tmp_path, idioma)
+    assert indice.name == "INDICE.md"
+    assert not (tmp_path / "INDEX.md").exists()  # el INDEX.md viejo, en inglés, se borró
+
+    ajeno = tmp_path / "INDEX.md"
+    ajeno.write_text("# Mi índice a mano\n", encoding="utf-8")
+    cerrar_lote(resumenes, tmp_path, "es")
+    assert ajeno.exists()  # un INDEX.md que no es de planos2md no se toca

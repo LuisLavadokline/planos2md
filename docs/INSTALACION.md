@@ -58,6 +58,7 @@ Cada opción tiene también nombre en inglés: `-NoPrompt`, `-NoShortcuts`, `-Gl
 1. En la computadora original, doble clic en **`empaquetar.bat`**. Crea `dist\planos2md-AAAA-MM-DD.zip` (unos 3 MB). El paquete **no incluye**:
    - `.venv`: no funciona en otra PC y el instalador lo rehace;
    - `pruebas_reales`: son conversiones de planos de clientes;
+   - `.git`: el historial del repositorio;
    - las cachés.
 2. Lleva el `.zip` a la otra computadora y descomprímelo.
 3. Instala Python 3.13 y haz doble clic en `instalar.bat`.
